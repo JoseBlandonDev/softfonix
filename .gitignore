@@ -1,0 +1,64 @@
+# Home environment dotfiles (workspace root is /home/antigravity)
+/.bashrc
+/.bash_logout
+/.bash_history
+/.profile
+/.gemini/
+/.npm/
+/.cache/
+/.config/
+/.local/
+/.android/
+/.gradle/
+/.gitconfig
+/.ssh/
+/.pki/
+/.lesshst
+/.viminfo
+/.wget-hsts
+/.dotnet/
+/upload/
+
+# Dependencies & Node / Next.js
+/node_modules
+/.pnp
+.pnp.*
+/.next/
+/out/
+/build
+/coverage
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Environment files
+.env
+.env*.local
+!.env.example
+
+# Vercel
+.vercel
+
+# Android & ML model binaries
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/app/.cxx/
+android-app/local.properties
+android-app/.idea/
+*.iml
+*.apk
+*.aab
+*.bin
+*.onnx
+*.wav
+*.jks
+*.keystore
+
+# OS / Editor
+.DS_Store
+*.pem
+Thumbs.db
