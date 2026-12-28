@@ -31,19 +31,19 @@ Sistema personal de grabación local (`whisper.cpp` + Silero VAD en Xiaomi Redmi
 - [x] Verificar `npm run build` y hacer commit de Fase 2
 
 ## Fase 3: Panel Web Productivo (Next.js + Tailwind CSS v4 + Lucide Icons)
-- [ ] Sistema de diseño en modo oscuro (Linear / Granola) y `AppShell` responsive (sidebar escritorio + barra inferior móvil)
-- [ ] Vista `/` (**Inicio / Hoy**): bandeja de aprobación de eventos pendientes, checklist maestro de tareas filtrable, últimas clases y simulador de ingesta móvil
-- [ ] Vista `/materias/[id]`: lista cronológica de clases, tareas de la materia y editor de `plantilla_prompt` y `horario_json`
-- [ ] Vista `/clases/[id]`: vista híbrida tipo Granola (resumen estructurado + anclas en vivo + Drive `.wav` vs transcripción `[MM:SS]` buscable y clicable con soporte `?t=MM:SS`)
-- [ ] Vista `/buscar`: chat/buscador transversal sobre todas las clases con citas clicables
-- [ ] Verificar `npm run build`, ejecutar smoke tests de API/UI y hacer commit de Fase 3
+- [x] Sistema de diseño en modo oscuro (Linear / Granola) y `AppShell` responsive (sidebar escritorio + barra inferior móvil)
+- [x] Vista `/` (**Inicio / Hoy**): bandeja de aprobación de eventos pendientes, checklist maestro de tareas filtrable, últimas clases y simulador de ingesta móvil
+- [x] Vista `/materias/[id]`: lista cronológica de clases, tareas de la materia y editor de `plantilla_prompt` y `horario_json`
+- [x] Vista `/clases/[id]`: vista híbrida tipo Granola (resumen estructurado + anclas en vivo + Drive `.wav` vs transcripción `[MM:SS]` buscable y clicable con soporte `?t=MM:SS`)
+- [x] Vista `/buscar`: chat/buscador transversal sobre todas las clases con citas clicables
+- [x] Verificar `npm run build`, ejecutar smoke tests de API/UI y hacer commit de Fase 3
 
 ## Fase 4: App Android (`/android-app`) y Documentación Final
-- [ ] Estructura completa Kotlin + Jetpack Compose optimizada para Xiaomi Redmi Note 12 (8 GB / 256 GB)
-- [ ] `MainActivity.kt` con selector de 6 materias (preselección automática por horario), botón grande Iniciar/Detener, marcas rápidas `¡Importante!` / `Duda`, notas ancla `[MM:SS]`, estado y configuración
-- [ ] `RecordingTranscriptionService.kt` Foreground Service (PCM 16 kHz mono `.wav` en `Documentos/Clases/[Materia]/YYYY-MM-DD.wav`), `SileroVadChunker.kt` y `WhisperCppBridge.kt` (`ggml-base-q5_1.bin`, `language="es"`, `n_threads=4`)
-- [ ] `ApiSyncClient.kt` (OkHttp `POST /api/clases/ingest` con respaldo offline local)
-- [ ] Stub JNI/CMake (`whisper_jni_stub.cpp`, `CMakeLists.txt`)
-- [ ] Documentación `/android-app/SETUP_ANDROID.md` (modelos, NDK, Autosync Drive, batería MIUI/HyperOS)
-- [ ] Documentación `/README.md` (arquitectura, setup local, Supabase, Gemini, Google OAuth2 y Vercel)
-- [ ] Verificación final (`npm run build`), reset de estado temporal, commit final y preview local en `http://localhost:3000`
+- [x] Estructura completa Kotlin + Jetpack Compose optimizada para Xiaomi Redmi Note 12 (8 GB / 256 GB)
+- [x] `MainActivity.kt` con selector de 6 materias (preselección automática por horario), botón grande Iniciar/Detener, marcas rápidas `¡Importante!` / `Duda`, notas ancla `[MM:SS]`, estado y configuración
+- [x] `RecordingTranscriptionService.kt` Foreground Service (PCM 16 kHz mono `.wav` en `Documentos/Clases/[Materia]/YYYY-MM-DD.wav`), `SileroVadChunker.kt` y `WhisperCppBridge.kt` (`ggml-base-q5_1.bin`, `language="es"`, `n_threads=4`)
+- [x] `ApiSyncClient.kt` (OkHttp `POST /api/clases/ingest` con respaldo offline local)
+- [x] Stub JNI/CMake (`whisper_jni_stub.cpp`, `CMakeLists.txt`)
+- [x] Documentación `/android-app/SETUP_ANDROID.md` (modelos, NDK, Autosync Drive, batería MIUI/HyperOS)
+- [x] Documentación `/README.md` (arquitectura, setup local, Supabase, Gemini, Google OAuth2 y Vercel)
+- [x] Verificación final (`npm run build`), reset de estado temporal, commit final y preview local en `http://localhost:3000`
