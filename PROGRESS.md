@@ -5,15 +5,15 @@ Sistema personal de grabación local (`whisper.cpp` + Silero VAD en Xiaomi Redmi
 ---
 
 ## Fundación del Monorepo
-- [ ] Crear `PROGRESS.md` con checklist de las 4 fases
-- [ ] Inicializar aplicación web Next.js (App Router, TypeScript, Tailwind CSS v4) en `/`
-- [ ] Configurar `.gitignore` (excluyendo dotfiles de `$HOME`, `node_modules`, `.next` y artefactos Android) y `.env.example`
-- [ ] Instalar dependencias (`@supabase/supabase-js`, `lucide-react`, `zod`) y crear commit inicial
+- [x] Crear `PROGRESS.md` con checklist de las 4 fases
+- [x] Inicializar aplicación web Next.js (App Router, TypeScript, Tailwind CSS v4) en `/`
+- [x] Configurar `.gitignore` (excluyendo dotfiles de `$HOME`, `node_modules`, `.next` y artefactos Android) y `.env.example`
+- [x] Instalar dependencias (`@supabase/supabase-js`, `lucide-react`, `zod`) y crear commit inicial
 
 ## Fase 1: Base de datos en Supabase (`/supabase`)
-- [ ] Crear migración `/supabase/migrations/001_initial_schema.sql` con `pgvector`, `materias`, `clases`, `clase_chunks`, `tareas`, `eventos_detectados`, índices HNSW/GIN, función RPC `match_clase_chunks` y políticas RLS
-- [ ] Crear `/supabase/seed.sql` con 6 materias de Ingeniería de Sistemas (horario Mar–Vie) y 2 clases de prueba completas con anclas, transcripción `[MM:SS]`, chunks, tareas y eventos detectados
-- [ ] Verificar `npm run build` y hacer commit de Fase 1
+- [x] Crear migración `/supabase/migrations/001_initial_schema.sql` con `pgvector`, `materias`, `clases`, `clase_chunks`, `tareas`, `eventos_detectados`, índices HNSW/GIN, función RPC `match_clase_chunks` y políticas RLS
+- [x] Crear `/supabase/seed.sql` con 6 materias de Ingeniería de Sistemas (horario Mar–Vie) y 2 clases de prueba completas con anclas, transcripción `[MM:SS]`, chunks, tareas y eventos detectados
+- [x] Verificar `npm run build` y hacer commit de Fase 1
 
 ## Fase 2: Backend y API Routes (`/src/app/api` & `/src/lib`)
 - [ ] Definir tipos de dominio (`/src/types/domain.ts`) y espejo de seed local (`/src/lib/db/mock-seed.ts`)
