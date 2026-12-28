@@ -16,19 +16,19 @@ Sistema personal de grabación local (`whisper.cpp` + Silero VAD en Xiaomi Redmi
 - [x] Verificar `npm run build` y hacer commit de Fase 1
 
 ## Fase 2: Backend y API Routes (`/src/app/api` & `/src/lib`)
-- [ ] Definir tipos de dominio (`/src/types/domain.ts`) y espejo de seed local (`/src/lib/db/mock-seed.ts`)
-- [ ] Implementar cliente Supabase y repositorio dual con persistencia JSON local en `/tmp/aula-granola-state.json` cuando no hay credenciales
-- [ ] Implementar adaptador Gemini API (`/src/lib/ai/gemini-adapter.ts`) con Structured Outputs JSON estricto, fallback configurable (`GEMINI_MODEL_PRIMARY` / `GEMINI_MODEL_FALLBACK`) y embeddings 768-dim
-- [ ] Implementar chunker de transcripción y `summarizer.ts` con extractor determinista offline de respaldo
-- [ ] Implementar servicio Google Calendar OAuth2 (`/src/lib/google/calendar.ts`) con modo simulación automático
-- [ ] Crear endpoints:
-  - [ ] `POST /api/clases/ingest` (protegido por `x-app-key`)
-  - [ ] `POST /api/eventos/[id]/aprobar`
-  - [ ] `POST /api/eventos/[id]/descartar`
-  - [ ] `POST /api/chat` (RAG transversal con citas `[Materia - Fecha - MM:SS]`)
-  - [ ] `GET /api/materias`, `PATCH /api/materias/[id]`
-  - [ ] `POST /api/tareas`, `PATCH /api/tareas/[id]`
-- [ ] Verificar `npm run build` y hacer commit de Fase 2
+- [x] Definir tipos de dominio (`/src/types/domain.ts`) y espejo de seed local (`/src/lib/db/mock-seed.ts`)
+- [x] Implementar cliente Supabase y repositorio dual con persistencia JSON local en `/tmp/aula-granola-state.json` cuando no hay credenciales
+- [x] Implementar adaptador Gemini API (`/src/lib/ai/gemini-adapter.ts`) con Structured Outputs JSON estricto, fallback configurable (`GEMINI_MODEL_PRIMARY` / `GEMINI_MODEL_FALLBACK`) y embeddings 768-dim
+- [x] Implementar chunker de transcripción y `summarizer.ts` con extractor determinista offline de respaldo
+- [x] Implementar servicio Google Calendar OAuth2 (`/src/lib/google/calendar.ts`) con modo simulación automático
+- [x] Crear endpoints:
+  - [x] `POST /api/clases/ingest` (protegido por `x-app-key`)
+  - [x] `POST /api/eventos/[id]/aprobar`
+  - [x] `POST /api/eventos/[id]/descartar`
+  - [x] `POST /api/chat` (RAG transversal con citas `[Materia - Fecha - MM:SS]`)
+  - [x] `GET /api/materias`, `PATCH /api/materias/[id]`
+  - [x] `POST /api/tareas`, `PATCH /api/tareas/[id]`
+- [x] Verificar `npm run build` y hacer commit de Fase 2
 
 ## Fase 3: Panel Web Productivo (Next.js + Tailwind CSS v4 + Lucide Icons)
 - [ ] Sistema de diseño en modo oscuro (Linear / Granola) y `AppShell` responsive (sidebar escritorio + barra inferior móvil)
