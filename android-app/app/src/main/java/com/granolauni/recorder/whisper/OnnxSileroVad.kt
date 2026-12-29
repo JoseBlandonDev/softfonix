@@ -23,22 +23,34 @@ class OnnxSileroVad private constructor(
 
     private val isV5 = session.inputNames.contains("state")
     private var stateV5 = FloatArray(2 * 1 * 128)
+    private var contextV5 = FloatArray(64)
     private var hiddenH = FloatArray(2 * 1 * 64)
     private var cellC = FloatArray(2 * 1 * 64)
     private val srArray = longArrayOf(sampleRate)
-    private val fallback = EnergyVadFallback()
+    private val fallback = EnergyVadFallback(rmsThreshold = 260.0)
 
     override fun hasSpeech(frame: ShortArray, count: Int): Boolean {
+        val rmsPass = fallback.hasSpeech(frame, count)
         if (count < WINDOW_SIZE) {
-            return fallback.hasSpeech(frame, count)
+            return rmsPass
         }
 
         return runCatching {
             val window = FloatArray(WINDOW_SIZE) { i -> frame[i] / 32768.0f }
+            val inputData = if (isV5) {
+                FloatArray(64 + WINDOW_SIZE).also { merged ->
+                    System.arraycopy(contextV5, 0, merged, 0, 64)
+                    System.arraycopy(window, 0, merged, 64, WINDOW_SIZE)
+                    System.arraycopy(window, WINDOW_SIZE - 64, contextV5, 0, 64)
+                }
+            } else {
+                window
+            }
+
             val inputTensor = OnnxTensor.createTensor(
                 env,
-                FloatBuffer.wrap(window),
-                longArrayOf(1L, WINDOW_SIZE.toLong())
+                FloatBuffer.wrap(inputData),
+                longArrayOf(1L, inputData.size.toLong())
             )
             val srTensor = OnnxTensor.createTensor(
                 env,
@@ -79,10 +91,13 @@ class OnnxSileroVad private constructor(
             }
 
             session.run(inputs).use { result ->
-                val outProb = (result[0].value as? Array<*>)
-                    ?.firstOrNull()
-                    ?.let { (it as? FloatArray)?.firstOrNull() }
-                    ?: 0f
+                val rawOut = result[0].value
+                val outProb = when (rawOut) {
+                    is Array<*> -> (rawOut.firstOrNull() as? FloatArray)?.firstOrNull() ?: 0f
+                    is FloatArray -> rawOut.firstOrNull() ?: 0f
+                    is Number -> rawOut.toFloat()
+                    else -> 0f
+                }
 
                 if (isV5 && result.size() > 1) {
                     val nextState = result[1].value
@@ -92,13 +107,13 @@ class OnnxSileroVad private constructor(
                     copyNestedFloatState(result[2].value, cellC)
                 }
 
-                outProb >= threshold
+                outProb >= threshold || rmsPass
             }.also {
                 tempTensors.forEach { t -> runCatching { t.close() } }
             }
         }.getOrElse { err ->
             Log.w(TAG, "Error ejecutando Silero VAD, usando respaldo RMS: ${err.message}")
-            fallback.hasSpeech(frame, count)
+            rmsPass
         }
     }
 

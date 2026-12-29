@@ -136,13 +136,7 @@ class RecordingTranscriptionService : Service() {
             )
         }
 
-        // Inicializar whisper.cpp en hilo background
-        val engineReady = whisperEngine.initialize(applicationContext)
-        if (!engineReady) {
-            _uiState.update {
-                it.copy(statusDetail = "Grabando .wav (descarga ggml-base-q5_1.bin para transcripción en vivo)")
-            }
-        }
+        // Inicializar whisper.cpp en hilo IO dentro del worker (no bloquea el hilo principal)
         startWhisperWorker()
 
         // Reloj de UI y notificación persistente
@@ -181,8 +175,8 @@ class RecordingTranscriptionService : Service() {
             val vadDetector = OnnxSileroVad.createOrFallback(applicationContext)
             val vadChunker = SileroVadChunker(
                 sampleRate = sampleRate,
-                minChunkSeconds = 10,
-                maxChunkSeconds = 15,
+                minChunkSeconds = 5,
+                maxChunkSeconds = 10,
                 vad = vadDetector
             )
             val readBuffer = ShortArray(512) // 32 ms @ 16 kHz (ventana exacta de Silero VAD)
@@ -217,11 +211,32 @@ class RecordingTranscriptionService : Service() {
 
     private fun startWhisperWorker() {
         whisperWorkerJob = serviceScope.launch {
+            val engineReady = whisperEngine.initialize(applicationContext)
+            android.util.Log.i(
+                "SoftfonixService",
+                "Whisper initialize: ready=$engineReady native=${whisperEngine.isNativeCompiled}"
+            )
+            if (!engineReady) {
+                _uiState.update {
+                    it.copy(statusDetail = "Whisper NO inicializó (native=${whisperEngine.isNativeCompiled}). Revisa modelo.")
+                }
+            } else {
+                _uiState.update {
+                    it.copy(statusDetail = "Whisper ARM64 listo. Habla para transcribir en vivo (bloques 5–10 s).")
+                }
+            }
+
             for (chunk in chunkChannel) {
+                val t0 = SystemClock.elapsedRealtime()
                 val text = whisperEngine.transcribe(
                     samples = chunk.samples,
                     language = "es",
                     nThreads = 4
+                )
+                val dt = SystemClock.elapsedRealtime() - t0
+                android.util.Log.i(
+                    "SoftfonixService",
+                    "Whisper chunk start=${chunk.startSeconds}s samples=${chunk.samples.size} ms=$dt chars=${text.length}"
                 )
                 if (text.isNotBlank()) {
                     val line = "[${formatElapsedTimestamp(chunk.startSeconds)}] $text"
@@ -231,7 +246,8 @@ class RecordingTranscriptionService : Service() {
                     _uiState.update { state ->
                         state.copy(
                             transcribedSegmentsCount = transcriptLines.size,
-                            lastTranscriptPreview = line
+                            lastTranscriptPreview = line,
+                            statusDetail = "Transcritos ${transcriptLines.size} bloque(s) · último en ${dt}ms"
                         )
                     }
                 }
