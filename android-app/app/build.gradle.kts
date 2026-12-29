@@ -26,8 +26,10 @@ android {
         externalNativeBuild {
             cmake {
                 // Ambos SoCs del Redmi Note 14 (Cortex-A76/A78 + A55) soportan FP16 y DotProd (asimdhp/asimddp).
-                cppFlags += listOf("-std=c++17", "-O3", "-march=armv8.2-a+fp16+dotprod")
+                cFlags += listOf("-O3", "-march=armv8.2-a+fp16+dotprod", "-DNDEBUG")
+                cppFlags += listOf("-std=c++17", "-O3", "-march=armv8.2-a+fp16+dotprod", "-DNDEBUG")
                 arguments += listOf(
+                    "-DCMAKE_BUILD_TYPE=Release",
                     "-DANDROID_STL=c++_shared",
                     "-DGGML_OPENMP=OFF",
                     "-DGGML_NATIVE=OFF",
