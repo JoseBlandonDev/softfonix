@@ -134,7 +134,19 @@ object UniversitySubjects {
         )
     )
 
-    fun byId(id: String): SubjectItem = all.firstOrNull { it.id == id } ?: all.first()
+    @Volatile
+    private var syncedSubjects: List<SubjectItem>? = null
+
+    fun current(): List<SubjectItem> = syncedSubjects ?: all
+
+    fun applyRemote(subjects: List<SubjectItem>) {
+        if (subjects.isNotEmpty()) {
+            syncedSubjects = subjects
+        }
+    }
+
+    fun byId(id: String): SubjectItem =
+        current().firstOrNull { it.id == id } ?: all.firstOrNull { it.id == id } ?: all.first()
 }
 
 object ScheduleMatcher {

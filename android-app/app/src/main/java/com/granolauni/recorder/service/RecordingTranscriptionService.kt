@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -26,6 +27,7 @@ import com.granolauni.recorder.model.ScheduleMatcher
 import com.granolauni.recorder.model.UniversitySubjects
 import com.granolauni.recorder.model.formatElapsedTimestamp
 import com.granolauni.recorder.network.ApiSyncClient
+import com.granolauni.recorder.whisper.OnnxSileroVad
 import com.granolauni.recorder.whisper.SileroVadChunker
 import com.granolauni.recorder.whisper.VadAudioChunk
 import com.granolauni.recorder.whisper.WhisperCppEngine
@@ -45,15 +47,8 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Foreground Service optimizado para clases de 1:30–1:40 h en Xiaomi Redmi Note 12.
- *
- * Responsabilidades:
- * 1. Captura audio PCM 16 kHz · mono · 16-bit y lo escribe en streaming a:
- *    `Documentos/Clases/[Materia]/YYYY-MM-DD.wav` (listo para Autosync a Google Drive).
- * 2. Segmenta el audio en bloques de 10–15 s usando SileroVadChunker y los envía a una
- *    cola en segundo plano consumida por `WhisperCppEngine` (`ggml-base-q5_1.bin`, `es`, `n_threads=4`).
- * 3. Permite guardar notas ancla en vivo con timestamp `[MM:SS]` exacto.
- * 4. Al pulsar Detener: drena la cola de Whisper, guarda el `.txt` local y llama a `ApiSyncClient`.
+ * Foreground Service optimizado para clases de 1:30–1:40 h en Xiaomi Redmi Note 14
+ * (Android 14/15 · HyperOS compatible con `FOREGROUND_SERVICE_TYPE_MICROPHONE`).
  */
 class RecordingTranscriptionService : Service() {
 
@@ -65,17 +60,19 @@ class RecordingTranscriptionService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var wavWriter: WavFileWriter? = null
     private var audioRecord: AudioRecord? = null
-    private val whisperEngine = WhisperCppEngine(modelFileName = "ggml-base-q5_1.bin")
-    private val chunkChannel = Channel<VadAudioChunk>(capacity = Channel.UNLIMITED)
+    private val whisperEngine = WhisperCppEngine()
+    private var chunkChannel: Channel<VadAudioChunk> = Channel(capacity = Channel.UNLIMITED)
     private val queuedCount = AtomicInteger(0)
     private val transcriptLines = mutableListOf<String>()
 
     private var startElapsedRealtimeMs: Long = 0L
-    private var activeSubjectId: String = UniversitySubjects.all.first().id
+    private var activeSubjectId: String = UniversitySubjects.current().first().id
+    private var activeSubjectCodigo: String = UniversitySubjects.current().first().codigo
     private var driveUrlSnapshot: String = ""
 
     override fun onCreate() {
         super.onCreate()
+        ApiSyncClient.hydrateCachedSubjects(applicationContext)
         createNotificationChannel()
     }
 
@@ -85,9 +82,10 @@ class RecordingTranscriptionService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 val subjectId = intent.getStringExtra(EXTRA_SUBJECT_ID)
-                    ?: ScheduleMatcher.pickSubjectForNow()?.id
-                    ?: UniversitySubjects.all.first().id
-                val driveUrl = intent.getStringExtra(EXTRA_DRIVE_URL).orEmpty()
+                    ?: ScheduleMatcher.pickSubjectForNow(UniversitySubjects.current())?.id
+                    ?: UniversitySubjects.current().first().id
+                val driveUrl = intent.getStringExtra(EXTRA_DRIVE_URL)
+                    ?: ApiSyncClient.loadDriveUrl(applicationContext)
                 startLectureRecording(subjectId, driveUrl)
             }
             ACTION_STOP -> stopAndSyncLecture()
@@ -99,24 +97,35 @@ class RecordingTranscriptionService : Service() {
     private fun startLectureRecording(subjectId: String, driveUrl: String) {
         if (_uiState.value.isRecording) return
 
-        activeSubjectId = subjectId
+        val subject = UniversitySubjects.byId(subjectId)
+        activeSubjectId = subject.id
+        activeSubjectCodigo = subject.codigo
         driveUrlSnapshot = driveUrl
         transcriptLines.clear()
         queuedCount.set(0)
+        chunkChannel = Channel(capacity = Channel.UNLIMITED)
 
-        val subject = UniversitySubjects.byId(subjectId)
         val wavFile = WavFileWriter.resolveLectureWavFile(this, subject.folderName)
         wavWriter = WavFileWriter(wavFile).apply { open() }
 
         acquirePartialWakeLock()
-        startForeground(NOTIFICATION_ID, buildNotification("Grabando ${subject.codigo} · 00:00"))
+        val notification = buildNotification("Grabando ${subject.codigo} · 00:00")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
 
         startElapsedRealtimeMs = SystemClock.elapsedRealtime()
         _uiState.update {
             it.copy(
                 status = RecorderStatus.RECORDING,
                 isRecording = true,
-                selectedSubjectId = subjectId,
+                selectedSubjectId = subject.id,
                 elapsedSeconds = 0L,
                 pendingWhisperChunks = 0,
                 transcribedSegmentsCount = 0,
@@ -128,7 +137,12 @@ class RecordingTranscriptionService : Service() {
         }
 
         // Inicializar whisper.cpp en hilo background
-        whisperEngine.initialize(applicationContext)
+        val engineReady = whisperEngine.initialize(applicationContext)
+        if (!engineReady) {
+            _uiState.update {
+                it.copy(statusDetail = "Grabando .wav (descarga ggml-base-q5_1.bin para transcripción en vivo)")
+            }
+        }
         startWhisperWorker()
 
         // Reloj de UI y notificación persistente
@@ -146,7 +160,7 @@ class RecordingTranscriptionService : Service() {
             }
         }
 
-        // Loop AudioRecord PCM 16 kHz mono
+        // Loop AudioRecord PCM 16 kHz mono con Silero VAD ONNX real
         recordingJob = serviceScope.launch {
             val sampleRate = 16_000
             val minBuffer = AudioRecord.getMinBufferSize(
@@ -164,12 +178,14 @@ class RecordingTranscriptionService : Service() {
             )
             audioRecord = recorder
 
-            val readBuffer = ShortArray(1600) // ~100 ms por lectura
+            val vadDetector = OnnxSileroVad.createOrFallback(applicationContext)
             val vadChunker = SileroVadChunker(
                 sampleRate = sampleRate,
                 minChunkSeconds = 10,
-                maxChunkSeconds = 15
+                maxChunkSeconds = 15,
+                vad = vadDetector
             )
+            val readBuffer = ShortArray(512) // 32 ms @ 16 kHz (ventana exacta de Silero VAD)
 
             try {
                 recorder.startRecording()
@@ -185,7 +201,6 @@ class RecordingTranscriptionService : Service() {
                         }
                     }
                 }
-                // Enviar el último segmento residual de voz
                 vadChunker.flushRemaining()?.let { tail ->
                     queuedCount.incrementAndGet()
                     chunkChannel.trySend(tail)
@@ -193,6 +208,7 @@ class RecordingTranscriptionService : Service() {
             } finally {
                 runCatching { recorder.stop() }
                 runCatching { recorder.release() }
+                runCatching { (vadDetector as? AutoCloseable)?.close() }
                 audioRecord = null
                 wavWriter?.close()
             }
@@ -247,7 +263,6 @@ class RecordingTranscriptionService : Service() {
             timerJob?.cancel()
             recordingJob?.join()
 
-            // Drenar bloques pendientes en Whisper antes de enviar
             chunkChannel.close()
             whisperWorkerJob?.join()
 
@@ -255,7 +270,6 @@ class RecordingTranscriptionService : Service() {
                 transcriptLines.joinToString("\n")
             }
 
-            // Guardar .txt local junto al archivo .wav
             wavFile?.let { wf ->
                 val txtFile = File(wf.parentFile, wf.nameWithoutExtension + ".txt")
                 runCatching { txtFile.writeText(fullTranscript) }
@@ -273,6 +287,7 @@ class RecordingTranscriptionService : Service() {
             val syncClient = ApiSyncClient(applicationContext)
             val result = syncClient.ingestClass(
                 materiaId = activeSubjectId,
+                materiaCodigo = activeSubjectCodigo,
                 duracionMinutos = durationMinutes,
                 transcripcionRaw = fullTranscript,
                 notasAncla = anchorsSnapshot,
@@ -303,7 +318,6 @@ class RecordingTranscriptionService : Service() {
     private fun acquirePartialWakeLock() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AulaGranola::LectureRecording").apply {
-            // Máximo 2.5 h como seguridad ante clases extendidas
             acquire(150 * 60 * 1000L)
         }
     }
@@ -360,9 +374,9 @@ class RecordingTranscriptionService : Service() {
 
         private val _uiState = MutableStateFlow(
             run {
-                val auto = ScheduleMatcher.pickSubjectForNow()
+                val auto = ScheduleMatcher.pickSubjectForNow(UniversitySubjects.current())
                 RecorderUiState(
-                    selectedSubjectId = auto?.id ?: UniversitySubjects.all.first().id,
+                    selectedSubjectId = auto?.id ?: UniversitySubjects.current().first().id,
                     autoSelectedSubjectId = auto?.id,
                     statusDetail = auto?.let {
                         "Preseleccionada por horario: ${it.codigo} — ${it.nombre}"
@@ -379,6 +393,17 @@ class RecordingTranscriptionService : Service() {
 
         fun updateDriveUrl(url: String) {
             _uiState.update { it.copy(driveAudioUrl = url) }
+        }
+
+        fun refreshAutoSubject() {
+            if (_uiState.value.isRecording) return
+            val auto = ScheduleMatcher.pickSubjectForNow(UniversitySubjects.current()) ?: return
+            _uiState.update {
+                it.copy(
+                    selectedSubjectId = auto.id,
+                    autoSelectedSubjectId = auto.id
+                )
+            }
         }
 
         fun addAnchor(tipo: AnchorType, texto: String) {

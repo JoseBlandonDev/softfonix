@@ -47,3 +47,9 @@ Sistema personal de grabación local (`whisper.cpp` + Silero VAD en Xiaomi Redmi
 - [x] Documentación `/android-app/SETUP_ANDROID.md` (modelos, NDK, Autosync Drive, batería MIUI/HyperOS)
 - [x] Documentación `/README.md` (arquitectura, setup local, Supabase, Gemini, Google OAuth2 y Vercel)
 - [x] Verificación final (`npm run build`), reset de estado temporal, commit final y preview local en `http://localhost:3000`
+
+## Fase 5: Endurecimiento Vercel/Supabase + APK Real Redmi Note 14
+- [x] `.vercelignore`, `maxDuration = 60` en `/api/clases/ingest` y `/api/chat`, fallback `materia_codigo`, y `GET /api/health`
+- [x] Página **`/celular`** con estado en vivo (Supabase/Gemini/Calendar), generador JSON de emparejamiento en 1 clic, test `/api/health`, tarjeta de descarga de APK y checklist HyperOS
+- [x] Integración nativa real en `/android-app`: `whisper.cpp` (NDK 27.2 + CMake 3.22.1, AGP 8.5.2 / Gradle 8.8, ARMv8.2-A FP16+DotProd para Redmi Note 14), `OnnxSileroVad.kt` (`silero_vad.onnx` v4/v5), `ModelDownloadManager.kt` (descarga Wi-Fi de `ggml-base-q5_1.bin` en la app), `FOREGROUND_SERVICE_TYPE_MICROPHONE`, sincronización `/api/materias` y cola offline de reintentos
+- [x] Verificar compilación real del APK (`AulaGranola-RedmiNote14-arm64.apk`), `npm run build` / `lint`, commit y preview final

@@ -1,8 +1,12 @@
 package com.granolauni.recorder.network
 
 import android.content.Context
+import android.os.Environment
 import com.granolauni.recorder.BuildConfig
 import com.granolauni.recorder.model.AnchorNote
+import com.granolauni.recorder.model.ScheduleSlot
+import com.granolauni.recorder.model.SubjectItem
+import com.granolauni.recorder.model.UniversitySubjects
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -25,12 +29,20 @@ data class IngestResult(
     val savedOfflinePath: String? = null
 )
 
+data class HealthCheckResult(
+    val ok: Boolean,
+    val storageMode: String,
+    val authValid: Boolean?,
+    val materiasCount: Int,
+    val message: String
+)
+
 /**
- * Cliente OkHttp que sincroniza la transcripción (.txt) + `notas_ancla_usuario`
- * hacia `POST /api/clases/ingest` enviando el header `x-app-key`.
- *
- * Si no hay señal Wi-Fi/datos al salir del aula, guarda un respaldo JSON local junto al
- * `.wav` para poder reintentar la sincronización más tarde.
+ * Cliente OkHttp que sincroniza con Vercel + Supabase:
+ * - `POST /api/clases/ingest` (con `x-app-key`, `materia_id` + `materia_codigo` fallback)
+ * - `GET /api/health` (verificación rápida de conectividad y clave)
+ * - `GET /api/materias` (actualiza el horario y nombres reales desde Supabase)
+ * - Cola de reintentos offline para `sync_payload_*.json` guardados sin Wi-Fi/datos.
  */
 class ApiSyncClient(
     private val context: Context,
@@ -45,6 +57,7 @@ class ApiSyncClient(
 
     suspend fun ingestClass(
         materiaId: String,
+        materiaCodigo: String,
         duracionMinutos: Int,
         transcripcionRaw: String,
         notasAncla: List<AnchorNote>,
@@ -70,27 +83,40 @@ class ApiSyncClient(
 
         val payloadJson = JSONObject().apply {
             put("materia_id", materiaId)
+            put("materia_codigo", materiaCodigo)
             put("fecha", isoFormatter.format(Date()))
             put("duracion_minutos", duracionMinutos.coerceAtLeast(1))
-            put("transcripcion_raw", transcripcionRaw.ifBlank { "[00:00] Sin segmentos transcritos en esta prueba." })
+            put(
+                "transcripcion_raw",
+                transcripcionRaw.ifBlank { "[00:00] Sin segmentos transcritos en esta grabación." }
+            )
             put("notas_ancla_usuario", anchorsArray)
             if (!driveAudioUrl.isNullOrBlank()) {
                 put("drive_audio_url", driveAudioUrl.trim())
             }
         }.toString()
 
-        // Respaldo inmediato en disco (junto al .wav para Autosync / reintentos)
+        // Respaldo inmediato en disco (junto al .wav para Autosync / reintentos offline)
         val backupFile = backupDir?.let { dir ->
             dir.mkdirs()
             val stamp = SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.US).format(Date())
             File(dir, "sync_payload_$stamp.json").apply { writeText(payloadJson) }
         }
 
+        val result = postRawPayload(payloadJson)
+        if (result.ok && backupFile != null && backupFile.exists()) {
+            // Ya fue sincronizada con éxito; movemos a .sent.json o borramos para no reenviarla
+            backupFile.delete()
+        }
+        result.copy(savedOfflinePath = backupFile?.takeIf { it.exists() }?.absolutePath)
+    }
+
+    private fun postRawPayload(payloadJson: String): IngestResult {
         val cleanBase = baseUrlProvider().trim().trimEnd('/')
         val apiKey = apiKeyProvider().trim()
         val endpoint = "$cleanBase/api/clases/ingest"
 
-        try {
+        return try {
             val request = Request.Builder()
                 .url(endpoint)
                 .addHeader("Content-Type", "application/json")
@@ -104,15 +130,13 @@ class ApiSyncClient(
                     IngestResult(
                         ok = true,
                         statusCode = response.code,
-                        message = "Sincronizado con AulaGranola (HTTP ${response.code}).",
-                        savedOfflinePath = backupFile?.absolutePath
+                        message = "Sincronizado con AulaGranola (HTTP ${response.code})."
                     )
                 } else {
                     IngestResult(
                         ok = false,
                         statusCode = response.code,
-                        message = "Error HTTP ${response.code}: ${body.take(140)}",
-                        savedOfflinePath = backupFile?.absolutePath
+                        message = "Error HTTP ${response.code}: ${body.take(140)}"
                     )
                 }
             }
@@ -120,16 +144,101 @@ class ApiSyncClient(
             IngestResult(
                 ok = false,
                 statusCode = -1,
-                message = "Sin conexión (${e.message}). Respaldo guardado localmente.",
-                savedOfflinePath = backupFile?.absolutePath
+                message = "Sin conexión (${e.message}). Respaldo guardado localmente."
             )
         }
+    }
+
+    suspend fun testHealth(): HealthCheckResult = withContext(Dispatchers.IO) {
+        val cleanBase = baseUrlProvider().trim().trimEnd('/')
+        val apiKey = apiKeyProvider().trim()
+        val endpoint = "$cleanBase/api/health"
+        try {
+            val request = Request.Builder()
+                .url(endpoint)
+                .addHeader("x-app-key", apiKey)
+                .get()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    return@withContext HealthCheckResult(
+                        ok = false,
+                        storageMode = "unknown",
+                        authValid = null,
+                        materiasCount = 0,
+                        message = "HTTP ${response.code} en /api/health"
+                    )
+                }
+                val json = JSONObject(raw)
+                val storageMode = json.optString("storage_mode", "local")
+                val authValid = if (json.isNull("auth_valid")) null else json.optBoolean("auth_valid")
+                val count = json.optInt("materias_count", 0)
+                val ok = json.optBoolean("ok", false) && authValid != false
+                HealthCheckResult(
+                    ok = ok,
+                    storageMode = storageMode,
+                    authValid = authValid,
+                    materiasCount = count,
+                    message = when {
+                        authValid == false -> "Clave x-app-key inválida para este servidor."
+                        ok -> "Conectado ($storageMode) · $count materias disponibles."
+                        else -> json.optString("db_error", "Error de salud en el backend.")
+                    }
+                )
+            }
+        } catch (e: Exception) {
+            HealthCheckResult(
+                ok = false,
+                storageMode = "offline",
+                authValid = null,
+                materiasCount = 0,
+                message = "No se pudo conectar: ${e.message}"
+            )
+        }
+    }
+
+    suspend fun fetchAndCacheRemoteSubjects(): List<SubjectItem>? = withContext(Dispatchers.IO) {
+        val cleanBase = baseUrlProvider().trim().trimEnd('/')
+        val endpoint = "$cleanBase/api/materias"
+        runCatching {
+            val request = Request.Builder().url(endpoint).get().build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val raw = response.body?.string().orEmpty()
+                val parsed = parseSubjectsResponse(raw)
+                if (parsed.isNotEmpty()) {
+                    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                        .putString(KEY_CACHED_SUBJECTS, raw)
+                        .apply()
+                    UniversitySubjects.applyRemote(parsed)
+                }
+                parsed.takeIf { it.isNotEmpty() }
+            }
+        }.getOrNull()
+    }
+
+    suspend fun retryPendingOfflinePayloads(): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        val files = findPendingOfflineFiles(context)
+        var sentOk = 0
+        for (file in files) {
+            val raw = runCatching { file.readText() }.getOrNull() ?: continue
+            val res = postRawPayload(raw)
+            if (res.ok) {
+                sentOk++
+                file.delete()
+            }
+        }
+        sentOk to files.size
     }
 
     companion object {
         private const val PREFS_NAME = "aula_granola_prefs"
         private const val KEY_BASE_URL = "api_base_url"
         private const val KEY_API_KEY = "ingest_api_key"
+        private const val KEY_DRIVE_URL = "drive_folder_url"
+        private const val KEY_CACHED_SUBJECTS = "cached_subjects_json"
 
         fun loadConfig(context: Context): Pair<String, String> {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -140,11 +249,97 @@ class ApiSyncClient(
             return url to key
         }
 
-        fun saveConfig(context: Context, baseUrl: String, apiKey: String) {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-                .putString(KEY_BASE_URL, baseUrl.trim())
-                .putString(KEY_API_KEY, apiKey.trim())
-                .apply()
+        fun loadDriveUrl(context: Context): String {
+            return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_DRIVE_URL, "")
+                .orEmpty()
         }
+
+        fun saveConfig(context: Context, baseUrl: String, apiKey: String, driveUrl: String? = null) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().apply {
+                putString(KEY_BASE_URL, baseUrl.trim().trimEnd('/'))
+                putString(KEY_API_KEY, apiKey.trim())
+                if (driveUrl != null) putString(KEY_DRIVE_URL, driveUrl.trim())
+                apply()
+            }
+        }
+
+        fun hydrateCachedSubjects(context: Context) {
+            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_CACHED_SUBJECTS, null) ?: return
+            val parsed = parseSubjectsResponse(raw)
+            if (parsed.isNotEmpty()) {
+                UniversitySubjects.applyRemote(parsed)
+            }
+        }
+
+        fun findPendingOfflineFiles(context: Context): List<File> {
+            val roots = listOfNotNull(
+                File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+                    "Clases"
+                ),
+                context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)?.let {
+                    File(it, "Clases")
+                }
+            ).distinctBy { it.absolutePath }
+
+            return roots.flatMap { root ->
+                if (!root.exists()) emptyList()
+                else root.walkTopDown()
+                    .filter { it.isFile && it.name.startsWith("sync_payload_") && it.name.endsWith(".json") }
+                    .toList()
+            }
+        }
+
+        private fun parseSubjectsResponse(rawJson: String): List<SubjectItem> = runCatching {
+            val root = JSONObject(rawJson)
+            val arr = root.optJSONArray("materias") ?: return@runCatching emptyList()
+            val out = mutableListOf<SubjectItem>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val id = obj.optString("id")
+                val codigo = obj.optString("codigo")
+                val nombre = obj.optString("nombre")
+                val colorStr = obj.optString("color_hex", "#10B981").removePrefix("#")
+                val colorLong = ("FF$colorStr").toLongOrNull(16) ?: 0xFF10B981L
+                val folderName = nombre
+                    .replace(Regex("[^A-Za-z0-9]+"), "_")
+                    .trim('_')
+                    .ifBlank { codigo }
+
+                val horarioArr = obj.optJSONArray("horario_json") ?: JSONArray()
+                val slots = mutableListOf<ScheduleSlot>()
+                for (j in 0 until horarioArr.length()) {
+                    val slot = horarioArr.getJSONObject(j)
+                    val startParts = slot.optString("hora_inicio", "07:00").split(":")
+                    val endParts = slot.optString("hora_fin", "08:40").split(":")
+                    slots.add(
+                        ScheduleSlot(
+                            isoDayOfWeek = slot.optInt("dia_semana", 2),
+                            startHour = startParts.getOrNull(0)?.toIntOrNull() ?: 7,
+                            startMinute = startParts.getOrNull(1)?.toIntOrNull() ?: 0,
+                            endHour = endParts.getOrNull(0)?.toIntOrNull() ?: 8,
+                            endMinute = endParts.getOrNull(1)?.toIntOrNull() ?: 40,
+                            aula = slot.optString("aula", "")
+                        )
+                    )
+                }
+
+                if (id.isNotBlank() && codigo.isNotBlank()) {
+                    out.add(
+                        SubjectItem(
+                            id = id,
+                            codigo = codigo,
+                            nombre = nombre,
+                            colorHex = colorLong,
+                            folderName = folderName,
+                            schedule = slots
+                        )
+                    )
+                }
+            }
+            out
+        }.getOrDefault(emptyList())
     }
 }

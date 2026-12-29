@@ -187,7 +187,7 @@ export function IngestSimulatorModal({
             </div>
             <div>
               <h2 id="ingest-modal-title" className="text-sm font-semibold text-[#F3F4F6]">
-                Simulador de Ingesta · Redmi Note 12
+                Simulador de Ingesta · Redmi Note 14
               </h2>
               <p className="text-xs text-[#9CA3AF]">
                 Envía un POST real a <code className="font-mono text-emerald-400">/api/clases/ingest</code> con <code className="font-mono">x-app-key</code>

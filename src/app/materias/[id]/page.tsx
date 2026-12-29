@@ -104,7 +104,7 @@ export default async function MateriaDetailPage({
                     Todavía no hay clases grabadas para {materia.nombre}.
                   </p>
                   <p className="mt-1 text-xs text-[#9CA3AF]">
-                    Envía una grabación desde el Redmi Note 12 o abre &ldquo;Simular Ingesta Móvil&rdquo; en el menú lateral.
+                    Envía una grabación desde el Redmi Note 14 o abre &ldquo;Simular Ingesta Móvil&rdquo; en el menú lateral.
                   </p>
                 </div>
               ) : (

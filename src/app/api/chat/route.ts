@@ -9,6 +9,8 @@ import { listEventos, searchChunksHybrid, type SearchChunkHit } from "@/lib/db/r
 import { formatCitationLabel, formatDateTimeBogota } from "@/lib/utils";
 import type { Citation } from "@/types/domain";
 
+export const maxDuration = 60;
+
 const ChatRequestSchema = z.object({
   query: z.string().min(2, "Escribe una pregunta más detallada."),
   materia_id: z.string().optional().nullable(),

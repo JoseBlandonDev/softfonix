@@ -3,7 +3,14 @@ import { z } from "zod";
 import { chunkTranscript } from "@/lib/ai/chunker";
 import { embedText768, isGeminiConfigured } from "@/lib/ai/gemini-adapter";
 import { summarizeClass } from "@/lib/ai/summarizer";
-import { createIngestedClass, getMateriaById, getStorageMode } from "@/lib/db/repository";
+import {
+  createIngestedClass,
+  getMateriaByCodigo,
+  getMateriaById,
+  getStorageMode,
+} from "@/lib/db/repository";
+
+export const maxDuration = 60;
 
 const NotaAnclaSchema = z.object({
   id: z.string().optional(),
@@ -14,6 +21,7 @@ const NotaAnclaSchema = z.object({
 
 const IngestPayloadSchema = z.object({
   materia_id: z.string().min(1),
+  materia_codigo: z.string().min(2).max(20).optional(),
   fecha: z.string().optional(),
   duracion_minutos: z.number().int().min(1).max(360).default(95),
   transcripcion_raw: z.string().min(20, "La transcripción debe contener al menos 20 caracteres."),
@@ -54,10 +62,17 @@ export async function POST(req: NextRequest) {
   }
 
   const payload = parsed.data;
-  const materia = await getMateriaById(payload.materia_id);
+  let materia = await getMateriaById(payload.materia_id);
+  if (!materia && payload.materia_codigo) {
+    materia = await getMateriaByCodigo(payload.materia_codigo);
+  }
   if (!materia) {
     return NextResponse.json(
-      { error: `No se encontró la materia con id '${payload.materia_id}'.` },
+      {
+        error: `No se encontró la materia con id '${payload.materia_id}'${
+          payload.materia_codigo ? ` ni código '${payload.materia_codigo}'` : ""
+        }.`,
+      },
       { status: 404 }
     );
   }

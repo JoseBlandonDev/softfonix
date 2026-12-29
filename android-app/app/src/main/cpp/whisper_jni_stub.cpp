@@ -5,19 +5,33 @@
 
 #define TAG "WhisperCppJNI"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
 #ifdef ENABLE_REAL_WHISPER
 #include "whisper.h"
 #endif
 
 /**
- * Bridge JNI listo para conectar whisper.cpp con `ggml-base-q5_1.bin`.
- * Configuración objetivo para Xiaomi Redmi Note 12 (Snapdragon 685, 4 núcleos Cortex-A73):
+ * Bridge JNI real para whisper.cpp con `ggml-base-q5_1.bin`.
+ * Configuración optimizada para Xiaomi Redmi Note 14 (Helio G99-Ultra / Dimensity 7025-Ultra · ARMv8.2-A FP16+DotProd):
+ *   - use_gpu = false (CPU NEON + DotProd puro sin incompatibilidades Mali/IMG)
  *   - n_threads = 4
- *   - language  = "es"
- *   - audio PCM float32 mono a 16 kHz en bloques VAD de 10–15 s.
+ *   - language = "es"
+ *   - no_context = true (evita bucles de repetición entre bloques de 10–15 s)
  */
 extern "C" {
+
+JNIEXPORT jboolean JNICALL
+Java_com_granolauni_recorder_whisper_WhisperCppNative_isRealWhisperCompiled(
+    JNIEnv * /* env */,
+    jobject /* thiz */
+) {
+#ifdef ENABLE_REAL_WHISPER
+    return JNI_TRUE;
+#else
+    return JNI_FALSE;
+#endif
+}
 
 JNIEXPORT jlong JNICALL
 Java_com_granolauni_recorder_whisper_WhisperCppNative_initContext(
@@ -30,12 +44,18 @@ Java_com_granolauni_recorder_whisper_WhisperCppNative_initContext(
 
 #ifdef ENABLE_REAL_WHISPER
     struct whisper_context_params cparams = whisper_context_default_params();
+    cparams.use_gpu = false;
     struct whisper_context *ctx = whisper_init_from_file_with_params(modelPath, cparams);
+    if (ctx == nullptr) {
+        LOGE("No se pudo inicializar whisper_context para %s", modelPath);
+    } else {
+        LOGI("whisper_context inicializado correctamente.");
+    }
     env->ReleaseStringUTFChars(modelPathJStr, modelPath);
     return reinterpret_cast<jlong>(ctx);
 #else
     env->ReleaseStringUTFChars(modelPathJStr, modelPath);
-    LOGI("Modo stub activo (ENABLE_REAL_WHISPER no definido). Ver SETUP_ANDROID.md.");
+    LOGI("Modo stub activo (ENABLE_REAL_WHISPER no definido).");
     return 0L;
 #endif
 }
@@ -65,12 +85,15 @@ Java_com_granolauni_recorder_whisper_WhisperCppNative_fullTranscribeChunk(
     whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     params.print_realtime = false;
     params.print_progress = false;
+    params.print_special = false;
     params.print_timestamps = false;
     params.translate = false;
     params.language = language;
     params.n_threads = nThreads > 0 ? nThreads : 4;
-    params.no_context = false;
+    params.no_context = true;
     params.single_segment = false;
+    params.initial_prompt =
+        "Clase universitaria de Ingeniería de Sistemas en español: cálculo, álgebra lineal, matrices, programación, algoritmos, física, parcial, quiz, taller.";
 
     int rc = whisper_full(ctx, params, pcm.data(), sampleCount);
     std::string transcript;
@@ -83,6 +106,8 @@ Java_com_granolauni_recorder_whisper_WhisperCppNative_fullTranscribeChunk(
                 transcript += txt;
             }
         }
+    } else {
+        LOGE("whisper_full falló con código %d", rc);
     }
 
     env->ReleaseStringUTFChars(languageJStr, language);

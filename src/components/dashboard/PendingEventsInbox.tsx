@@ -174,7 +174,7 @@ export function PendingEventsInbox({ initialEventos }: PendingEventsInboxProps) 
               Bandeja al día — no hay fechas pendientes
             </p>
             <p className="mt-1 text-xs text-[#9CA3AF]">
-              Cuando tu Redmi Note 12 envíe una nueva clase con parciales, quizzes o entregas aparecerán aquí.
+              Cuando tu Redmi Note 14 envíe una nueva clase con parciales, quizzes o entregas aparecerán aquí.
             </p>
           </div>
         ) : (

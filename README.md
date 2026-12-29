@@ -1,13 +1,13 @@
 # AulaGranola — Notas Híbridas, Transcripción Local y Resumen IA para Clases Universitarias
 
-MVP full-stack inspirado en **Granola AI**, diseñado para un estudiante de Ingeniería de Sistemas (6 materias, 3 clases/día de martes a viernes, ~1:30–1:40 h por sesión) con arquitectura **$0/mes** en la nube y transcripción **100% local** en un **Xiaomi Redmi Note 12** (Snapdragon 685, 8 GB / 256 GB).
+MVP full-stack inspirado en **Granola AI**, diseñado para un estudiante de Ingeniería de Sistemas (6 materias, 3 clases/día de martes a viernes, ~1:30–1:40 h por sesión) con arquitectura **$0/mes** en la nube y transcripción **100% local** en un **Xiaomi Redmi Note 14** (Helio G99-Ultra / Dimensity 7025-Ultra, ARMv8.2-A FP16+DotProd, 8 GB / 256 GB).
 
 ---
 
 ## Arquitectura del Monorepo
 
 ```text
-Redmi Note 12 (Android · Kotlin + Compose)
+Redmi Note 14 (Android · Kotlin + Compose)
   ├── AudioRecord PCM 16 kHz mono ──► Documentos/Clases/[Materia]/YYYY-MM-DD.wav ──► Autosync ──► Google Drive (>4 TB)
   ├── Silero VAD (10–15 s) ──► whisper.cpp (ggml-base-q5_1.bin, es, 4 hilos)
   └── Notas ancla en vivo [MM:SS] + .txt ──► POST /api/clases/ingest (header x-app-key)
@@ -22,7 +22,8 @@ Next.js 16 App Router (Vercel · $0/mes)
         ├── /               Inicio / Hoy (bandeja de aprobación Calendar + checklist + clases + simulador móvil)
         ├── /materias/[id]  Historial, tareas y editor de plantilla_prompt / horario_json
         ├── /clases/[id]    Vista híbrida Granola (resumen + anclas + Drive + transcripción buscable)
-        └── /buscar         Chat RAG transversal con citas clicables [Materia - Fecha - MM:SS]
+        ├── /buscar         Chat RAG transversal con citas clicables [Materia - Fecha - MM:SS]
+        └── /celular        Descarga del APK real arm64-v8a, estado Supabase/Gemini y emparejamiento JSON en 1 clic
 ```
 
 ### Estructura de carpetas
@@ -54,7 +55,7 @@ Abre `http://localhost:3000`:
 ## Decisiones Técnicas Clave
 - **Adaptador Gemini REST sin SDK pesado**: Usa `fetch` directo con `responseMimeType: "application/json"` y `responseSchema`, iterando automáticamente entre `GEMINI_MODEL_PRIMARY` (`gemini-3.1-flash-lite`) y `GEMINI_MODEL_FALLBACK` (`gemini-3.5-flash-lite,gemini-2.5-flash-lite`). Si no hay `GEMINI_API_KEY`, activa un extractor determinista local para probar el pipeline completo offline.
 - **Repositorio dual (`Supabase` / `Local JSON`)**: Detecta automáticamente si `NEXT_PUBLIC_SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` tienen valores reales; de lo contrario, persiste en `/tmp/aula-granola-state.json`.
-- **Seguridad pragmática para uso personal**: `/api/clases/ingest` está protegido por el header `x-app-key` (`INGEST_API_KEY`) para que el Redmi Note 12 sincronice sin flujos OAuth complejos en el teléfono.
+- **Seguridad pragmática para uso personal**: `/api/clases/ingest` está protegido por el header `x-app-key` (`INGEST_API_KEY`) para que el Redmi Note 14 sincronice sin flujos OAuth complejos en el teléfono.
 - **Tailwind CSS v4 + Next.js 16 Turbopack**: Configuración limpia en modo oscuro (obsidiana/grafito con acentos esmeralda y ámbar, responsive escritorio + iPhone).
 
 ---
@@ -94,7 +95,7 @@ Abre `http://localhost:3000`:
 
 ## Pruebas rápidas con `curl`
 
-### Ingesta desde el Redmi Note 12 (`POST /api/clases/ingest`)
+### Ingesta desde el Redmi Note 14 (`POST /api/clases/ingest`)
 ```bash
 curl -X POST http://localhost:3000/api/clases/ingest \
   -H "Content-Type: application/json" \
@@ -123,5 +124,5 @@ curl -X POST http://localhost:3000/api/chat \
 
 ---
 
-## App Android (Redmi Note 12)
-Consulta [`android-app/SETUP_ANDROID.md`](android-app/SETUP_ANDROID.md) para compilar con `whisper.cpp`, agregar `ggml-base-q5_1.bin` + Silero VAD, configurar Autosync con Google Drive y desactivar las restricciones de batería en MIUI/HyperOS.
+## App Android (Redmi Note 14)
+Consulta [`android-app/SETUP_ANDROID.md`](android-app/SETUP_ANDROID.md) para instalar el APK compilado (`AulaGranola-RedmiNote14-arm64.apk` con `whisper.cpp` ARMv8.2 FP16+DotProd + Silero VAD ONNX), descargar `ggml-base-q5_1.bin` desde la app en Wi-Fi, emparejar desde `/celular`, configurar Autosync con Google Drive y desactivar las restricciones de batería en Xiaomi HyperOS.

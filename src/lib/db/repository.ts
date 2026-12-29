@@ -149,6 +149,24 @@ export async function getMateriaById(id: string): Promise<Materia | null> {
   return readLocalState().materias.find((m) => m.id === id) ?? null;
 }
 
+export async function getMateriaByCodigo(codigo: string): Promise<Materia | null> {
+  const normalized = codigo.trim().toUpperCase();
+  if (!normalized) return null;
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("materias")
+      .select("*")
+      .ilike("codigo", normalized)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return (data as Materia | null) ?? null;
+  }
+  return (
+    readLocalState().materias.find((m) => m.codigo.toUpperCase() === normalized) ?? null
+  );
+}
+
 export async function updateMateria(
   id: string,
   updates: Partial<Pick<Materia, "plantilla_prompt" | "horario_json" | "nombre" | "color_hex">>

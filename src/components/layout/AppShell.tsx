@@ -37,6 +37,7 @@ export function AppShell({
 
   const isHome = pathname === "/";
   const isBuscar = pathname.startsWith("/buscar");
+  const isCelular = pathname.startsWith("/celular");
 
   return (
     <div className="min-h-screen bg-[#0A0B0D] text-[#F3F4F6]">
@@ -121,6 +122,17 @@ export function AppShell({
             <MessageSquareText className="h-4 w-4" />
             Buscar & Chat IA
           </Link>
+          <Link
+            href="/celular"
+            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+              isCelular
+                ? "bg-[#1A1F29] text-white"
+                : "text-[#9CA3AF] hover:bg-[#151922] hover:text-[#E5E7EB]"
+            }`}
+          >
+            <Smartphone className="h-4 w-4" />
+            Celular / APK
+          </Link>
         </nav>
 
         {/* Subjects List */}
@@ -169,7 +181,7 @@ export function AppShell({
             Simular Ingesta Móvil
           </button>
           <p className="mt-2 text-center text-[10px] text-[#6B7280]">
-            Redmi Note 12 · whisper.cpp + Drive
+            Redmi Note 14 · whisper.cpp + Drive
           </p>
         </div>
       </aside>
@@ -183,6 +195,17 @@ export function AppShell({
           <span className="text-sm font-semibold text-white">AulaGranola</span>
         </Link>
         <div className="flex items-center gap-2">
+          <Link
+            href="/celular"
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium ${
+              isCelular
+                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                : "border-[#222631] bg-[#14171D] text-[#D1D5DB]"
+            }`}
+          >
+            <Smartphone className="h-3 w-3" />
+            APK
+          </Link>
           <span className="flex items-center gap-1 rounded-md border border-[#222631] bg-[#14171D] px-2 py-1 text-[10px] text-[#9CA3AF]">
             <span
               className={`h-1.5 w-1.5 rounded-full ${

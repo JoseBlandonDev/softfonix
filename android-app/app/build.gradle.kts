@@ -7,29 +7,36 @@ plugins {
 android {
     namespace = "com.granolauni.recorder"
     compileSdk = 35
+    ndkVersion = "27.2.12479018"
 
     defaultConfig {
         applicationId = "com.granolauni.recorder"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Optimizado para Xiaomi Redmi Note 12 (Snapdragon 685 — ARM64)
+        // Optimizado para Xiaomi Redmi Note 14 (Helio G99-Ultra / Dimensity 7025-Ultra · ARMv8.2-A)
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
 
         externalNativeBuild {
             cmake {
-                cppFlags += listOf("-std=c++17", "-O3", "-march=armv8-a+fp16")
-                arguments += listOf("-DANDROID_STL=c++_shared")
+                // Ambos SoCs del Redmi Note 14 (Cortex-A76/A78 + A55) soportan FP16 y DotProd (asimdhp/asimddp).
+                cppFlags += listOf("-std=c++17", "-O3", "-march=armv8.2-a+fp16+dotprod")
+                arguments += listOf(
+                    "-DANDROID_STL=c++_shared",
+                    "-DGGML_OPENMP=OFF",
+                    "-DGGML_NATIVE=OFF",
+                    "-DGGML_CPU_ARM_ARCH=armv8.2-a+fp16+dotprod"
+                )
             }
         }
 
-        // Sobrescribir en local.properties o en la pantalla de configuración de la app
+        // Sobrescribir en la pantalla de configuración (o pegando el JSON desde /celular)
         buildConfigField("String", "DEFAULT_API_BASE_URL", "\"http://10.0.2.2:3000\"")
         buildConfigField("String", "DEFAULT_INGEST_API_KEY", "\"granola-uni-dev-key-2026\"")
     }
@@ -89,11 +96,11 @@ dependencies {
     // Coroutines para audio PCM, cola Whisper y sincronización HTTP
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    // Cliente HTTP OkHttp para POST /api/clases/ingest
+    // Cliente HTTP OkHttp para /api/clases/ingest, /api/health, /api/materias y descarga del modelo Whisper
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
-    // Descomentar al integrar ONNX Runtime para Silero VAD real:
-    // implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+    // ONNX Runtime Android para ejecutar Silero VAD (silero_vad.onnx) en tiempo real
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

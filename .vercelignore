@@ -1,0 +1,11 @@
+# Excluir proyecto nativo Android y binarios pesados del despliegue en Vercel
+android-app
+*.apk
+*.aab
+*.bin
+*.onnx
+*.wav
+.gemini
+.android
+.gradle
+/upload
