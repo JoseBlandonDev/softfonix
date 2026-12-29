@@ -88,10 +88,19 @@ Java_com_granolauni_recorder_whisper_WhisperCppNative_fullTranscribeChunk(
     params.print_special = false;
     params.print_timestamps = false;
     params.translate = false;
+    params.detect_language = false;
     params.language = language;
-    params.n_threads = nThreads > 0 ? nThreads : 4;
+    params.n_threads = nThreads > 0 ? nThreads : 2;
+    params.greedy.best_of = 1;
     params.no_context = true;
     params.single_segment = false;
+    params.no_speech_thold = 0.75f;
+
+    // Ajustar audio_ctx a la duración real del bloque (evita procesar 30s completos en bloques de 6-10s)
+    const int neededCtx = static_cast<int>((static_cast<double>(sampleCount) / 16000.0 / 30.0) * 1500.0) + 128;
+    const int roundedCtx = ((neededCtx + 63) / 64) * 64;
+    params.audio_ctx = roundedCtx < 256 ? 256 : (roundedCtx > 1500 ? 1500 : roundedCtx);
+
     params.initial_prompt =
         "Clase universitaria de Ingeniería de Sistemas en español: cálculo, álgebra lineal, matrices, programación, algoritmos, física, parcial, quiz, taller.";
 

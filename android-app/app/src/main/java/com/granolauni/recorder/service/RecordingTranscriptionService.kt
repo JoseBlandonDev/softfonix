@@ -175,7 +175,7 @@ class RecordingTranscriptionService : Service() {
             val vadDetector = OnnxSileroVad.createOrFallback(applicationContext)
             val vadChunker = SileroVadChunker(
                 sampleRate = sampleRate,
-                minChunkSeconds = 5,
+                minChunkSeconds = 6,
                 maxChunkSeconds = 10,
                 vad = vadDetector
             )
@@ -231,7 +231,7 @@ class RecordingTranscriptionService : Service() {
                 val text = whisperEngine.transcribe(
                     samples = chunk.samples,
                     language = "es",
-                    nThreads = 4
+                    nThreads = 2
                 )
                 val dt = SystemClock.elapsedRealtime() - t0
                 android.util.Log.i(

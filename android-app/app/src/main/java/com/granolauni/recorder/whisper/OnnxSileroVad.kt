@@ -27,7 +27,7 @@ class OnnxSileroVad private constructor(
     private var hiddenH = FloatArray(2 * 1 * 64)
     private var cellC = FloatArray(2 * 1 * 64)
     private val srArray = longArrayOf(sampleRate)
-    private val fallback = EnergyVadFallback(rmsThreshold = 260.0)
+    private val fallback = EnergyVadFallback(rmsThreshold = 200.0)
 
     override fun hasSpeech(frame: ShortArray, count: Int): Boolean {
         val rmsPass = fallback.hasSpeech(frame, count)

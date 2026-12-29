@@ -25,10 +25,10 @@ sealed class ModelDownloadState {
  *    — escribible directamente vía `adb push` por cable USB sin root.
  */
 object ModelDownloadManager {
-    const val DEFAULT_MODEL_NAME = "ggml-base-q5_1.bin"
+    const val DEFAULT_MODEL_NAME = "ggml-tiny-q5_1.bin"
     const val DEFAULT_MODEL_URL =
-        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
-    private const val MIN_VALID_BYTES = 20_000_000L
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin"
+    private const val MIN_VALID_BYTES = 15_000_000L
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
