@@ -19,8 +19,10 @@ sealed class ModelDownloadState {
 }
 
 /**
- * Descargador Wi-Fi dentro de la app para `ggml-base-q5_1.bin` (~57 MB).
- * Mantiene el APK liviano y guarda el modelo en `filesDir/models/` con descarga atómica (.part).
+ * Gestor del modelo `ggml-base-q5_1.bin` (~57 MB):
+ * 1. Busca primero en almacenamiento interno (`filesDir/models/`) — descargado por Wi-Fi.
+ * 2. Busca también en almacenamiento externo propio (`Android/data/com.softfonix.recorder/files/models/`)
+ *    — escribible directamente vía `adb push` por cable USB sin root.
  */
 object ModelDownloadManager {
     const val DEFAULT_MODEL_NAME = "ggml-base-q5_1.bin"
@@ -40,9 +42,26 @@ object ModelDownloadManager {
         return File(dir, fileName)
     }
 
+    fun getExternalModelFile(context: Context, fileName: String = DEFAULT_MODEL_NAME): File? {
+        val dir = context.getExternalFilesDir("models") ?: return null
+        dir.mkdirs()
+        return File(dir, fileName)
+    }
+
+    fun findExistingModelFile(context: Context, fileName: String = DEFAULT_MODEL_NAME): File? {
+        val internal = getModelFile(context, fileName)
+        if (internal.exists() && internal.length() >= MIN_VALID_BYTES) {
+            return internal
+        }
+        val external = getExternalModelFile(context, fileName)
+        if (external != null && external.exists() && external.length() >= MIN_VALID_BYTES) {
+            return external
+        }
+        return null
+    }
+
     fun isModelAvailable(context: Context, fileName: String = DEFAULT_MODEL_NAME): Boolean {
-        val f = getModelFile(context, fileName)
-        return f.exists() && f.length() >= MIN_VALID_BYTES
+        return findExistingModelFile(context, fileName) != null
     }
 
     fun downloadModel(
@@ -50,12 +69,13 @@ object ModelDownloadManager {
         url: String = DEFAULT_MODEL_URL,
         fileName: String = DEFAULT_MODEL_NAME
     ): Flow<ModelDownloadState> = flow {
-        val target = getModelFile(context, fileName)
-        if (target.exists() && target.length() >= MIN_VALID_BYTES) {
-            emit(ModelDownloadState.Completed(target))
+        val existing = findExistingModelFile(context, fileName)
+        if (existing != null) {
+            emit(ModelDownloadState.Completed(existing))
             return@flow
         }
 
+        val target = getModelFile(context, fileName)
         val partFile = File(target.parentFile, "$fileName.part")
         emit(ModelDownloadState.Downloading(0, 0f, 57f))
 

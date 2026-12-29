@@ -82,6 +82,7 @@ import com.granolauni.recorder.network.ApiSyncClient
 import com.granolauni.recorder.service.RecordingTranscriptionService
 import com.granolauni.recorder.whisper.ModelDownloadManager
 import com.granolauni.recorder.whisper.ModelDownloadState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -93,10 +94,15 @@ private val AmberAccent = Color(0xFFF59E0B)
 private val RoseAlert = Color(0xFFE11D48)
 
 class MainActivity : ComponentActivity() {
+    private val usbSyncTrigger = MutableStateFlow(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Garantizar que /sdcard/Android/data/com.softfonix.recorder/files/models exista para adb push
+        applicationContext.getExternalFilesDir("models")?.mkdirs()
         ApiSyncClient.hydrateCachedSubjects(applicationContext)
         RecordingTranscriptionService.updateDriveUrl(ApiSyncClient.loadDriveUrl(applicationContext))
+        handleUsbPairingIntent(intent)
 
         setContent {
             MaterialTheme(
@@ -111,19 +117,45 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = ObsidianCanvas
                 ) {
-                    RecorderScreen()
+                    RecorderScreen(usbSyncTrigger)
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleUsbPairingIntent(intent)
+    }
+
+    private fun handleUsbPairingIntent(intent: Intent?) {
+        val pairUrl = intent?.getStringExtra("pair_url")?.trim().orEmpty()
+        val pairKey = intent?.getStringExtra("pair_key")?.trim().orEmpty()
+        val pairDrive = intent?.getStringExtra("pair_drive")?.trim()
+        val refreshModel = intent?.hasExtra("refresh_model") == true
+
+        if (pairUrl.isNotBlank()) {
+            val resolvedKey = pairKey.ifBlank { ApiSyncClient.loadConfig(applicationContext).second }
+            ApiSyncClient.saveConfig(applicationContext, pairUrl, resolvedKey, pairDrive)
+            if (pairDrive != null) {
+                RecordingTranscriptionService.updateDriveUrl(pairDrive)
+            }
+            RecordingTranscriptionService.setStatusDetail("Emparejado por USB con $pairUrl")
+            usbSyncTrigger.value += 1
+        } else if (refreshModel) {
+            usbSyncTrigger.value += 1
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RecorderScreen() {
+private fun RecorderScreen(usbSyncTriggerFlow: MutableStateFlow<Int>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by RecordingTranscriptionService.uiState.collectAsState()
+    val usbSyncTick by usbSyncTriggerFlow.collectAsState()
 
     var subjectsList by remember { mutableStateOf(UniversitySubjects.current()) }
     var noteText by remember { mutableStateOf("") }
@@ -135,6 +167,21 @@ private fun RecorderScreen() {
 
     LaunchedEffect(state.status) {
         pendingOfflineCount = ApiSyncClient.findPendingOfflineFiles(context).size
+    }
+
+    LaunchedEffect(usbSyncTick) {
+        modelReady = ModelDownloadManager.isModelAvailable(context)
+        val (url, _) = ApiSyncClient.loadConfig(context)
+        if (url.isNotBlank() && !url.contains("10.0.2.2")) {
+            val synced = ApiSyncClient(context).fetchAndCacheRemoteSubjects()
+            if (synced != null) {
+                subjectsList = synced
+                RecordingTranscriptionService.refreshAutoSubject()
+                RecordingTranscriptionService.setStatusDetail(
+                    "Conectado y sincronizado (${synced.size} materias)"
+                )
+            }
+        }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(

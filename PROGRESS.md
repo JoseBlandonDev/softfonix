@@ -59,3 +59,4 @@ Sistema personal de grabación local (`whisper.cpp` + Silero VAD en Xiaomi Redmi
 - [x] Scripts de instalación por cable USB (`scripts/install-usb-windows.ps1` y `scripts/install-usb-unix.sh`) y tarjeta ADB en `/celular`
 - [x] Corrección de advertencia `Icons.AutoMirrored.Rounded.HelpOutline` en `MainActivity.kt`
 - [x] Verificar rebuild `Softfonix-RedmiNote14-arm64.apk`, `npm run build` / `lint`, commit y smoke tests finales
+- [x] Auto-emparejamiento USB Zero-Touch (`pair_url`/`pair_key`/`pair_drive` Intent + `adb push` de `ggml-base-q5_1.bin` a `externalFilesDir/models`), botón GitHub Release en `/celular` y workflow CI `.github/workflows/build-android-apk.yml`

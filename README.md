@@ -125,4 +125,9 @@ curl -X POST http://localhost:3000/api/chat \
 ---
 
 ## App Android (Redmi Note 14)
-Consulta [`android-app/SETUP_ANDROID.md`](android-app/SETUP_ANDROID.md) para instalar el APK compilado (`Softfonix-RedmiNote14-arm64.apk` con `whisper.cpp` ARMv8.2 FP16+DotProd + Silero VAD ONNX), descargar `ggml-base-q5_1.bin` desde la app en Wi-Fi, emparejar desde `/celular`, configurar Autosync con Google Drive y desactivar las restricciones de batería en Xiaomi HyperOS.
+- **Descarga directa (GitHub Release)**: `https://github.com/JoseBlandonDev/softfonix/releases/latest/download/Softfonix-RedmiNote14-arm64.apk` (`com.softfonix.recorder`, `arm64-v8a`, `whisper.cpp` ARMv8.2-A FP16+DotProd + `silero_vad.onnx`).
+- **Instalación y auto-emparejamiento Zero-Touch por USB**:
+  - Windows PowerShell: `.\scripts\install-usb-windows.ps1 -ServerUrl "https://tu-app.vercel.app" -ApiKey "TU_INGEST_API_KEY"`
+  - macOS / Linux: `./scripts/install-usb-unix.sh --server-url "https://tu-app.vercel.app" --api-key "TU_INGEST_API_KEY"`
+  *(Descarga el APK si falta, empuja `ggml-base-q5_1.bin` por USB directo a `Android/data/com.softfonix.recorder/files/models/`, concede permisos, quita Doze y auto-empareja la app vía Intent.)*
+- Consulta [`android-app/SETUP_ANDROID.md`](android-app/SETUP_ANDROID.md) para compilar desde fuente, configurar Autosync con Google Drive y activar las excepciones de batería en Xiaomi HyperOS.

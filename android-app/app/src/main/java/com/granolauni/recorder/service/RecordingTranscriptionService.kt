@@ -395,6 +395,10 @@ class RecordingTranscriptionService : Service() {
             _uiState.update { it.copy(driveAudioUrl = url) }
         }
 
+        fun setStatusDetail(message: String) {
+            _uiState.update { it.copy(statusDetail = message) }
+        }
+
         fun refreshAutoSubject() {
             if (_uiState.value.isRecording) return
             val auto = ScheduleMatcher.pickSubjectForNow(UniversitySubjects.current()) ?: return

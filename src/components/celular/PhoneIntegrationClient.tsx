@@ -28,12 +28,15 @@ interface PhoneIntegrationClientProps {
   apkSizeMb: string | null;
 }
 
+const GITHUB_RELEASE_APK_URL =
+  "https://github.com/JoseBlandonDev/softfonix/releases/latest/download/Softfonix-RedmiNote14-arm64.apk";
+
 const ADB_SNIPPET = `adb install -r Softfonix-RedmiNote14-arm64.apk
 adb shell pm grant com.softfonix.recorder android.permission.RECORD_AUDIO
 adb shell pm grant com.softfonix.recorder android.permission.POST_NOTIFICATIONS
 adb shell dumpsys deviceidle whitelist +com.softfonix.recorder
 adb shell cmd appops set com.softfonix.recorder RUN_IN_BACKGROUND allow
-adb shell monkey -p com.softfonix.recorder -c android.intent.category.LAUNCHER 1`;
+adb shell am start -n com.softfonix.recorder/com.granolauni.recorder.MainActivity --es pair_url "https://tu-app.vercel.app" --es pair_key "TU_INGEST_API_KEY"`;
 
 const CHECKLIST_ITEMS = [
   {
@@ -273,9 +276,16 @@ export function PhoneIntegrationClient({
               Descargar APK {apkSizeMb ? `(${apkSizeMb} MB)` : ""}
             </a>
           ) : (
-            <span className="inline-flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-200">
-              APK disponible localmente en /android-app (excluido de Vercel)
-            </span>
+            <a
+              id="download-android-apk"
+              href={GITHUB_RELEASE_APK_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+            >
+              <Download className="h-4 w-4" />
+              Descargar APK desde GitHub Release (39 MB)
+            </a>
           )}
           <span className="font-mono text-[10px] text-[#6B7280]">
             com.softfonix.recorder · minSdk 26 · targetSdk 35

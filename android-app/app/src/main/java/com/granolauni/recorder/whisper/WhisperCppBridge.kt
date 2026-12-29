@@ -45,7 +45,7 @@ object WhisperCppNative {
 
 /**
  * Implementación optimizada para Xiaomi Redmi Note 14 (8 GB RAM · ARMv8.2-A FP16+DotProd):
- * - Modelo recomendado: `ggml-base-q5_1.bin` (~57 MB, descargado en Wi-Fi dentro de la app)
+ * - Modelo recomendado: `ggml-base-q5_1.bin` (~57 MB, descargado en Wi-Fi o empujado vía USB ADB)
  * - Idioma forzado: `es`
  * - Hilos CPU: `n_threads = 4` (núcleos de rendimiento Cortex-A76/A78 + A55)
  */
@@ -91,19 +91,19 @@ class WhisperCppEngine(
     }
 
     private fun resolveModelFile(context: Context): File? {
-        val localDownloaded = ModelDownloadManager.getModelFile(context, modelFileName)
-        if (localDownloaded.exists() && localDownloaded.length() > 20_000_000L) {
-            return localDownloaded
+        val existing = ModelDownloadManager.findExistingModelFile(context, modelFileName)
+        if (existing != null) {
+            return existing
         }
 
-        // Respaldo por si el modelo fue empaquetado manualmente en assets/models/
+        val internalTarget = ModelDownloadManager.getModelFile(context, modelFileName)
         return try {
             context.assets.open("models/$modelFileName").use { input ->
-                localDownloaded.outputStream().use { output ->
+                internalTarget.outputStream().use { output ->
                     input.copyTo(output)
                 }
             }
-            if (localDownloaded.length() > 20_000_000L) localDownloaded else null
+            if (internalTarget.length() > 20_000_000L) internalTarget else null
         } catch (e: Exception) {
             Log.i("WhisperCppEngine", "Modelo $modelFileName pendiente de descarga: ${e.message}")
             null

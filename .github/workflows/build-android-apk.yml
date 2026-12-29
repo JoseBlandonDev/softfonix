@@ -1,0 +1,48 @@
+name: Build Android APK (Redmi Note 14 ARMv8.2)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK 27.2 & CMake 3.22.1
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Fetch whisper.cpp and silero_vad.onnx
+        run: |
+          chmod +x android-app/scripts/fetch-native-deps.sh
+          ./android-app/scripts/fetch-native-deps.sh
+
+      - name: Build Debug APK (ARMv8.2-A FP16+DotProd)
+        working-directory: android-app
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../Softfonix-RedmiNote14-arm64.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Softfonix-RedmiNote14-arm64
+          path: Softfonix-RedmiNote14-arm64.apk

@@ -2,11 +2,30 @@
 set -euo pipefail
 
 # =============================================================================
-# Softfonix — Instalador automático por Cable USB (ADB) para macOS / Linux
+# Softfonix — Instalador Zero-Touch por Cable USB (ADB) para macOS / Linux
 # Xiaomi Redmi Note 14 (HyperOS · com.softfonix.recorder)
 # =============================================================================
-APK_PATH="${1:-./Softfonix-RedmiNote14-arm64.apk}"
+APK_PATH="./Softfonix-RedmiNote14-arm64.apk"
+SERVER_URL=""
+API_KEY="softfonix-uni-dev-key-2026"
+DRIVE_URL=""
+SKIP_MODEL=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --apk) APK_PATH="$2"; shift 2 ;;
+    --server-url) SERVER_URL="$2"; shift 2 ;;
+    --api-key) API_KEY="$2"; shift 2 ;;
+    --drive-url) DRIVE_URL="$2"; shift 2 ;;
+    --skip-model) SKIP_MODEL=1; shift ;;
+    *) echo "Opción desconocida: $1"; exit 1 ;;
+  esac
+done
+
 PKG="com.softfonix.recorder"
+ACTIVITY="com.softfonix.recorder/com.granolauni.recorder.MainActivity"
+RELEASE_APK_URL="https://github.com/JoseBlandonDev/softfonix/releases/latest/download/Softfonix-RedmiNote14-arm64.apk"
+MODEL_URL="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
 
 if ! command -v adb >/dev/null 2>&1; then
   echo "[ERROR] No se encontró 'adb' en tu PATH."
@@ -16,9 +35,8 @@ if ! command -v adb >/dev/null 2>&1; then
 fi
 
 if [ ! -f "$APK_PATH" ]; then
-  echo "[ERROR] No se encontró el APK en: $APK_PATH"
-  echo "Descarga Softfonix-RedmiNote14-arm64.apk desde /celular."
-  exit 1
+  echo ">>> Descargando Softfonix-RedmiNote14-arm64.apk desde GitHub Releases..."
+  curl -fsSL -L -o "$APK_PATH" "$RELEASE_APK_URL"
 fi
 
 echo ">>> Verificando Xiaomi Redmi Note 14 conectado por USB..."
@@ -35,11 +53,31 @@ echo ">>> Desactivando optimización de batería (Doze / segundo plano)..."
 adb shell dumpsys deviceidle whitelist +"$PKG" || true
 adb shell cmd appops set "$PKG" RUN_IN_BACKGROUND allow || true
 
-echo ">>> Abriendo Softfonix en tu Redmi Note 14..."
+# Abrir una vez para que Android cree /sdcard/Android/data/com.softfonix.recorder/files/models
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 2
+
+if [ "$SKIP_MODEL" -eq 0 ]; then
+  mkdir -p .cache
+  LOCAL_MODEL=".cache/ggml-base-q5_1.bin"
+  if [ ! -f "$LOCAL_MODEL" ] || [ "$(wc -c < "$LOCAL_MODEL")" -lt 20000000 ]; then
+    echo ">>> Descargando ggml-base-q5_1.bin (~57 MB) para empujar por USB..."
+    curl -fsSL -L -o "$LOCAL_MODEL" "$MODEL_URL"
+  fi
+  echo ">>> Copiando modelo Whisper al Redmi Note 14 por USB..."
+  adb shell mkdir -p "/sdcard/Android/data/$PKG/files/models"
+  adb push "$LOCAL_MODEL" "/sdcard/Android/data/$PKG/files/models/ggml-base-q5_1.bin"
+fi
+
+if [ -n "$SERVER_URL" ]; then
+  echo ">>> Auto-emparejando Softfonix con $SERVER_URL ..."
+  adb shell am start -n "$ACTIVITY" --es pair_url "$SERVER_URL" --es pair_key "$API_KEY" --es pair_drive "$DRIVE_URL"
+else
+  adb shell am start -n "$ACTIVITY"
+fi
 
 echo ""
-echo "Listo! Siguiente paso en el celular:"
-echo "  1. Pulsa 'Descargar modelo Whisper Español (57 MB)' en Wi-Fi."
-echo "  2. Ajustes -> 'Pegar JSON del Panel Web' -> Probar conexión."
-echo "  3. Info de la app -> Inicio automático (ON) y candado en recientes."
+echo "Listo! En tu Redmi Note 14 verifica manualmente en HyperOS:"
+echo "  1. Info de la app -> Ahorro de batería -> 'Sin restricciones'"
+echo "  2. Info de la app -> Activar 'Inicio automático'"
+echo "  3. Vista de apps recientes -> poner candado a Softfonix"
