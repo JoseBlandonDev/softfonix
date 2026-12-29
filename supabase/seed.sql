@@ -1,5 +1,5 @@
 -- =============================================================================
--- AulaGranola — seed.sql
+-- Softfonix — seed.sql
 -- 6 materias de Ingeniería de Sistemas (horario Martes–Viernes, 3 clases/día)
 -- + 2 clases completas de prueba con transcripción [MM:SS], anclas, chunks,
 -- tareas y eventos detectados pendientes.
@@ -161,7 +161,7 @@ values
         }
       ]
     }'::jsonb,
-    'https://drive.google.com/file/d/1AulaGranolaAlgebra20261222WavDemo/view',
+    'https://drive.google.com/file/d/1SoftfonixAlgebra20261222WavDemo/view',
     'completada'
   ),
   (
@@ -212,7 +212,7 @@ values
         }
       ]
     }'::jsonb,
-    'https://drive.google.com/file/d/1AulaGranolaPOO20261223WavDemo/view',
+    'https://drive.google.com/file/d/1SoftfonixPOO20261223WavDemo/view',
     'completada'
   )
 on conflict (id) do nothing;

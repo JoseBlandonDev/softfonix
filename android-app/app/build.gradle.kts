@@ -10,11 +10,11 @@ android {
     ndkVersion = "27.2.12479018"
 
     defaultConfig {
-        applicationId = "com.granolauni.recorder"
+        applicationId = "com.softfonix.recorder"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -38,7 +38,7 @@ android {
 
         // Sobrescribir en la pantalla de configuración (o pegando el JSON desde /celular)
         buildConfigField("String", "DEFAULT_API_BASE_URL", "\"http://10.0.2.2:3000\"")
-        buildConfigField("String", "DEFAULT_INGEST_API_KEY", "\"granola-uni-dev-key-2026\"")
+        buildConfigField("String", "DEFAULT_INGEST_API_KEY", "\"softfonix-uni-dev-key-2026\"")
     }
 
     buildTypes {

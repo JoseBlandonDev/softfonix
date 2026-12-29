@@ -27,7 +27,7 @@ const PRESET_SCENARIOS: PresetScenario[] = [
     label: "Cálculo 1 — Límites y L'Hôpital",
     materiaCodigo: "MAT-101",
     duracionMinutos: 98,
-    driveUrl: "https://drive.google.com/file/d/1AulaGranolaCalculoDemoWav/view",
+    driveUrl: "https://drive.google.com/file/d/1SoftfonixCalculoDemoWav/view",
     transcripcion: `[01:15] Hoy veremos cómo resolver indeterminaciones 0/0 e infinito/infinito usando límites algebraicos y la regla de L'Hôpital.
 [12:40] Ojo con el error típico del parcial: no apliquen L'Hôpital si el límite no produce una forma indeterminada real. Siempre sustituyan primero antes de derivar numerador y denominador por separado.
 [28:05] Ejemplo clave: límite cuando x tiende a 0 de (sen(3x) - 3x) / x^3. Al aplicar L'Hôpital tres veces llegamos a -27/6, es decir -9/2. También recuerden que derivar cocientes no es la regla del cociente aquí.
@@ -51,7 +51,7 @@ const PRESET_SCENARIOS: PresetScenario[] = [
     label: "Discretas — Inducción Matemática",
     materiaCodigo: "SIS-104",
     duracionMinutos: 92,
-    driveUrl: "https://drive.google.com/file/d/1AulaGranolaDiscretasDemoWav/view",
+    driveUrl: "https://drive.google.com/file/d/1SoftfonixDiscretasDemoWav/view",
     transcripcion: `[02:05] Bienvenidos a Matemáticas Discretas. Hoy trabajamos demostraciones por inducción matemática débil e inducción fuerte aplicada a sucesiones recursivas.
 [18:30] Estructura obligatoria para puntaje completo: primero probar explícitamente el caso base P(n0), luego formular la hipótesis inductiva asumiendo P(k) verdadero y finalmente demostrar P(k+1) mostrando en qué línea se usa la hipótesis.
 [36:14] Trampa clásica de quiz: omitir el caso base o verificar solo n=1 cuando la desigualdad 2^n > n^2 recién se cumple a partir de n=5.
@@ -93,7 +93,7 @@ export function IngestSimulatorModal({
   const [materiaId, setMateriaId] = useState(defaultMateriaId);
   const [duracionMinutos, setDuracionMinutos] = useState(98);
   const [driveUrl, setDriveUrl] = useState(PRESET_SCENARIOS[0].driveUrl);
-  const [apiKey, setApiKey] = useState("granola-uni-dev-key-2026");
+  const [apiKey, setApiKey] = useState("softfonix-uni-dev-key-2026");
   const [transcripcion, setTranscripcion] = useState(PRESET_SCENARIOS[0].transcripcion);
   const [anclas, setAnclas] = useState(PRESET_SCENARIOS[0].anclas);
   const [submitting, setSubmitting] = useState(false);

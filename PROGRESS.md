@@ -1,6 +1,6 @@
-# AulaGranola — Progress Checklist
+# Softfonix — Progress Checklist
 
-Sistema personal de grabación local (`whisper.cpp` + Silero VAD en Xiaomi Redmi Note 12), transcripción híbrida y resumen inteligente de clases universitarias (inspirado en Granola AI).
+Sistema personal de grabación local (`whisper.cpp` + Silero VAD en Xiaomi Redmi Note 14), transcripción híbrida y resumen inteligente de clases universitarias (inspirado en Granola AI).
 
 ---
 
@@ -52,4 +52,10 @@ Sistema personal de grabación local (`whisper.cpp` + Silero VAD en Xiaomi Redmi
 - [x] `.vercelignore`, `maxDuration = 60` en `/api/clases/ingest` y `/api/chat`, fallback `materia_codigo`, y `GET /api/health`
 - [x] Página **`/celular`** con estado en vivo (Supabase/Gemini/Calendar), generador JSON de emparejamiento en 1 clic, test `/api/health`, tarjeta de descarga de APK y checklist HyperOS
 - [x] Integración nativa real en `/android-app`: `whisper.cpp` (NDK 27.2 + CMake 3.22.1, AGP 8.5.2 / Gradle 8.8, ARMv8.2-A FP16+DotProd para Redmi Note 14), `OnnxSileroVad.kt` (`silero_vad.onnx` v4/v5), `ModelDownloadManager.kt` (descarga Wi-Fi de `ggml-base-q5_1.bin` en la app), `FOREGROUND_SERVICE_TYPE_MICROPHONE`, sincronización `/api/materias` y cola offline de reintentos
-- [x] Verificar compilación real del APK (`AulaGranola-RedmiNote14-arm64.apk`), `npm run build` / `lint`, commit y preview final
+- [x] Verificar compilación real del APK (`Softfonix-RedmiNote14-arm64.apk`), `npm run build` / `lint`, commit y preview final
+
+## Fase 6: Rebrand a Softfonix + Scripts de Instalación USB (ADB)
+- [x] Rebrand completo web, API, Supabase seed/migración, docs y Android (`com.softfonix.recorder`, etiqueta `Softfonix`, `softfonix-uni-dev-key-2026`)
+- [x] Scripts de instalación por cable USB (`scripts/install-usb-windows.ps1` y `scripts/install-usb-unix.sh`) y tarjeta ADB en `/celular`
+- [x] Corrección de advertencia `Icons.AutoMirrored.Rounded.HelpOutline` en `MainActivity.kt`
+- [x] Verificar rebuild `Softfonix-RedmiNote14-arm64.apk`, `npm run build` / `lint`, commit y smoke tests finales

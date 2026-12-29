@@ -1,4 +1,4 @@
-# AulaGranola — Notas Híbridas, Transcripción Local y Resumen IA para Clases Universitarias
+# Softfonix — Notas Híbridas, Transcripción Local y Resumen IA para Clases Universitarias
 
 MVP full-stack inspirado en **Granola AI**, diseñado para un estudiante de Ingeniería de Sistemas (6 materias, 3 clases/día de martes a viernes, ~1:30–1:40 h por sesión) con arquitectura **$0/mes** en la nube y transcripción **100% local** en un **Xiaomi Redmi Note 14** (Helio G99-Ultra / Dimensity 7025-Ultra, ARMv8.2-A FP16+DotProd, 8 GB / 256 GB).
 
@@ -36,7 +36,7 @@ Next.js 16 App Router (Vercel · $0/mes)
 
 ## Arranque Rápido Local (sin credenciales externas)
 
-El MVP funciona **de inmediato** con datos de prueba realistas y persistencia local en `/tmp/aula-granola-state.json` cuando Supabase, Gemini o Google OAuth2 aún no están configurados:
+El MVP funciona **de inmediato** con datos de prueba realistas y persistencia local en `/tmp/softfonix-state.json` cuando Supabase, Gemini o Google OAuth2 aún no están configurados:
 
 ```bash
 npm install
@@ -46,7 +46,7 @@ npm run dev
 
 Abre `http://localhost:3000`:
 1. Verás las **6 materias**, **4 eventos pendientes** en la bandeja superior, el **checklist maestro** y **2 clases completas** de Álgebra Lineal y POO.
-2. Pulsa **"Simular Ingesta Móvil"** en la barra lateral para enviar un `POST` real a `/api/clases/ingest` usando `x-app-key: granola-uni-dev-key-2026`.
+2. Pulsa **"Simular Ingesta Móvil"** en la barra lateral para enviar un `POST` real a `/api/clases/ingest` usando `x-app-key: softfonix-uni-dev-key-2026`.
 3. Pulsa **"Aprobar (añadir a Calendar)"** en cualquier evento (funciona en modo simulación hasta agregar tus credenciales OAuth2).
 4. Ve a **`/buscar`** y haz una pregunta; haz clic en cualquier cita `[Materia - Fecha - MM:SS]` para saltar directo al minuto en `/clases/[id]?t=MM:SS`.
 
@@ -54,7 +54,7 @@ Abre `http://localhost:3000`:
 
 ## Decisiones Técnicas Clave
 - **Adaptador Gemini REST sin SDK pesado**: Usa `fetch` directo con `responseMimeType: "application/json"` y `responseSchema`, iterando automáticamente entre `GEMINI_MODEL_PRIMARY` (`gemini-3.1-flash-lite`) y `GEMINI_MODEL_FALLBACK` (`gemini-3.5-flash-lite,gemini-2.5-flash-lite`). Si no hay `GEMINI_API_KEY`, activa un extractor determinista local para probar el pipeline completo offline.
-- **Repositorio dual (`Supabase` / `Local JSON`)**: Detecta automáticamente si `NEXT_PUBLIC_SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` tienen valores reales; de lo contrario, persiste en `/tmp/aula-granola-state.json`.
+- **Repositorio dual (`Supabase` / `Local JSON`)**: Detecta automáticamente si `NEXT_PUBLIC_SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` tienen valores reales; de lo contrario, persiste en `/tmp/softfonix-state.json`.
 - **Seguridad pragmática para uso personal**: `/api/clases/ingest` está protegido por el header `x-app-key` (`INGEST_API_KEY`) para que el Redmi Note 14 sincronice sin flujos OAuth complejos en el teléfono.
 - **Tailwind CSS v4 + Next.js 16 Turbopack**: Configuración limpia en modo oscuro (obsidiana/grafito con acentos esmeralda y ámbar, responsive escritorio + iPhone).
 
@@ -99,7 +99,7 @@ Abre `http://localhost:3000`:
 ```bash
 curl -X POST http://localhost:3000/api/clases/ingest \
   -H "Content-Type: application/json" \
-  -H "x-app-key: granola-uni-dev-key-2026" \
+  -H "x-app-key: softfonix-uni-dev-key-2026" \
   -d '{
     "materia_id": "11111111-1111-4111-8111-111111111101",
     "fecha": "2026-12-29T12:00:00Z",
@@ -125,4 +125,4 @@ curl -X POST http://localhost:3000/api/chat \
 ---
 
 ## App Android (Redmi Note 14)
-Consulta [`android-app/SETUP_ANDROID.md`](android-app/SETUP_ANDROID.md) para instalar el APK compilado (`AulaGranola-RedmiNote14-arm64.apk` con `whisper.cpp` ARMv8.2 FP16+DotProd + Silero VAD ONNX), descargar `ggml-base-q5_1.bin` desde la app en Wi-Fi, emparejar desde `/celular`, configurar Autosync con Google Drive y desactivar las restricciones de batería en Xiaomi HyperOS.
+Consulta [`android-app/SETUP_ANDROID.md`](android-app/SETUP_ANDROID.md) para instalar el APK compilado (`Softfonix-RedmiNote14-arm64.apk` con `whisper.cpp` ARMv8.2 FP16+DotProd + Silero VAD ONNX), descargar `ggml-base-q5_1.bin` desde la app en Wi-Fi, emparejar desde `/celular`, configurar Autosync con Google Drive y desactivar las restricciones de batería en Xiaomi HyperOS.

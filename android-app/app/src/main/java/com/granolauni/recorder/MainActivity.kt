@@ -35,7 +35,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PriorityHigh
 import androidx.compose.material.icons.rounded.Settings
@@ -202,7 +202,7 @@ private fun RecorderScreen() {
         ) {
             Column {
                 Text(
-                    text = "AulaGranola",
+                    text = "Softfonix",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White
@@ -528,7 +528,7 @@ private fun RecorderScreen() {
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8))
             ) {
-                Icon(Icons.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Duda", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }

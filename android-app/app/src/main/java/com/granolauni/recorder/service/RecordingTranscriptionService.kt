@@ -282,7 +282,7 @@ class RecordingTranscriptionService : Service() {
                     statusDetail = "Enviando .txt + ${anchorsSnapshot.size} ancla(s) a /api/clases/ingest..."
                 )
             }
-            updateNotification("Sincronizando con AulaGranola...")
+            updateNotification("Sincronizando con Softfonix...")
 
             val syncClient = ApiSyncClient(applicationContext)
             val result = syncClient.ingestClass(
@@ -317,7 +317,7 @@ class RecordingTranscriptionService : Service() {
 
     private fun acquirePartialWakeLock() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AulaGranola::LectureRecording").apply {
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Softfonix::LectureRecording").apply {
             acquire(150 * 60 * 1000L)
         }
     }
@@ -350,7 +350,7 @@ class RecordingTranscriptionService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("AulaGranola · Captura local")
+            .setContentTitle("Softfonix · Captura local")
             .setContentText(contentText)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true)
@@ -369,7 +369,7 @@ class RecordingTranscriptionService : Service() {
         const val EXTRA_SUBJECT_ID = "extra_subject_id"
         const val EXTRA_DRIVE_URL = "extra_drive_url"
 
-        private const val CHANNEL_ID = "aula_granola_recording_channel"
+        private const val CHANNEL_ID = "softfonix_recording_channel"
         private const val NOTIFICATION_ID = 1001
 
         private val _uiState = MutableStateFlow(

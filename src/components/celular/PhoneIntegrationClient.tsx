@@ -10,6 +10,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Smartphone,
+  Terminal,
   Wifi,
 } from "lucide-react";
 
@@ -27,18 +28,25 @@ interface PhoneIntegrationClientProps {
   apkSizeMb: string | null;
 }
 
+const ADB_SNIPPET = `adb install -r Softfonix-RedmiNote14-arm64.apk
+adb shell pm grant com.softfonix.recorder android.permission.RECORD_AUDIO
+adb shell pm grant com.softfonix.recorder android.permission.POST_NOTIFICATIONS
+adb shell dumpsys deviceidle whitelist +com.softfonix.recorder
+adb shell cmd appops set com.softfonix.recorder RUN_IN_BACKGROUND allow
+adb shell monkey -p com.softfonix.recorder -c android.intent.category.LAUNCHER 1`;
+
 const CHECKLIST_ITEMS = [
   {
     id: "apk",
-    title: "Instalar el APK en tu Xiaomi Redmi Note 14",
+    title: "Instalar Softfonix en tu Xiaomi Redmi Note 14",
     detail:
-      "Descarga AulaGranola-RedmiNote14-arm64.apk y permite 'Instalar aplicaciones desconocidas' desde tu navegador o gestor de archivos.",
+      "Descarga Softfonix-RedmiNote14-arm64.apk e instálalo por cable USB (comandos ADB de abajo) o directamente en el teléfono permitiendo 'Instalar aplicaciones desconocidas'.",
   },
   {
     id: "model",
     title: "Descargar el modelo Whisper en Wi-Fi (57 MB, dentro de la app)",
     detail:
-      "Al abrir AulaGranola pulsa 'Descargar modelo Whisper Español (57 MB)'. Se guarda localmente en el teléfono; 100% offline durante clase.",
+      "Al abrir Softfonix pulsa 'Descargar modelo Whisper Español (57 MB)'. Se guarda localmente en el teléfono; 100% offline durante clase.",
   },
   {
     id: "pair",
@@ -48,7 +56,7 @@ const CHECKLIST_ITEMS = [
   },
   {
     id: "miui",
-    title: "Desactivar ahorro de batería en MIUI 14 / HyperOS",
+    title: "Desactivar ahorro de batería en Xiaomi HyperOS",
     detail:
       "Información de la app → Ahorro de batería → 'Sin restricciones', activa 'Inicio automático' y bloquea la app con candado en recientes.",
   },
@@ -68,9 +76,10 @@ export function PhoneIntegrationClient({
   const [serverUrl, setServerUrl] = useState<string>(() =>
     typeof window !== "undefined" ? window.location.origin : "https://tu-app.vercel.app"
   );
-  const [apiKey, setApiKey] = useState("granola-uni-dev-key-2026");
+  const [apiKey, setApiKey] = useState("softfonix-uni-dev-key-2026");
   const [driveUrl, setDriveUrl] = useState("");
   const [copied, setCopied] = useState(false);
+  const [copiedAdb, setCopiedAdb] = useState(false);
   const [testing, setTesting] = useState(false);
   const [health, setHealth] = useState<HealthState>(initialHealth);
   const [testNotice, setTestNotice] = useState<{
@@ -96,6 +105,16 @@ export function PhoneIntegrationClient({
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
       setCopied(false);
+    }
+  };
+
+  const handleCopyAdb = async () => {
+    try {
+      await navigator.clipboard.writeText(ADB_SNIPPET);
+      setCopiedAdb(true);
+      window.setTimeout(() => setCopiedAdb(false), 2200);
+    } catch {
+      setCopiedAdb(false);
     }
   };
 
@@ -171,11 +190,11 @@ export function PhoneIntegrationClient({
         <div>
           <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-[#F9FAFB]">
             <Smartphone className="h-6 w-6 text-emerald-400" />
-            Integrar Celular · Redmi Note 14
+            Integrar Celular · Softfonix en Redmi Note 14
           </h1>
           <p className="mt-1 text-sm text-[#9CA3AF]">
             Descarga el APK real (<code className="font-mono text-xs">arm64-v8a</code> con{" "}
-            <code className="font-mono text-xs">whisper.cpp</code> + Silero VAD) y vincúlalo en un clic con tu backend en Vercel y Supabase.
+            <code className="font-mono text-xs">whisper.cpp</code> ARMv8.2 DotProd + Silero VAD), instálalo por cable USB y vincúlalo en un clic con Vercel y Supabase.
           </p>
         </div>
       </header>
@@ -232,13 +251,13 @@ export function PhoneIntegrationClient({
             Build nativo compilado · ARMv8.2 DotProd (HyperOS)
           </div>
           <h2 className="text-base font-semibold text-[#F9FAFB]">
-            AulaGranola-RedmiNote14-arm64.apk
+            Softfonix-RedmiNote14-arm64.apk
           </h2>
           <p className="max-w-xl text-xs leading-relaxed text-[#9CA3AF]">
-            Incluye Foreground Service para clases de 1:40 h con pantalla apagada, motor{" "}
-            <code className="font-mono text-[#E5E7EB]">whisper.cpp</code> ARM64 (4 hilos, idioma español),{" "}
-            <code className="font-mono text-[#E5E7EB]">silero_vad.onnx</code> integrado, descargador Wi-Fi del modelo{" "}
-            <code className="font-mono text-[#E5E7EB]">ggml-base-q5_1.bin</code> y cola de reintentos offline.
+            Paquete <code className="font-mono text-[#E5E7EB]">com.softfonix.recorder</code> con Foreground Service para clases de 1:40 h con pantalla apagada,{" "}
+            <code className="font-mono text-[#E5E7EB]">whisper.cpp</code> ARMv8.2-A FP16+DotProd (4 hilos, español),{" "}
+            <code className="font-mono text-[#E5E7EB]">silero_vad.onnx</code> integrado y descargador Wi-Fi de{" "}
+            <code className="font-mono text-[#E5E7EB]">ggml-base-q5_1.bin</code>.
           </p>
         </div>
 
@@ -246,8 +265,8 @@ export function PhoneIntegrationClient({
           {apkAvailable ? (
             <a
               id="download-android-apk"
-              href="/downloads/AulaGranola-RedmiNote14-arm64.apk"
-              download="AulaGranola-RedmiNote14-arm64.apk"
+              href="/downloads/Softfonix-RedmiNote14-arm64.apk"
+              download="Softfonix-RedmiNote14-arm64.apk"
               className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
             >
               <Download className="h-4 w-4" />
@@ -259,9 +278,51 @@ export function PhoneIntegrationClient({
             </span>
           )}
           <span className="font-mono text-[10px] text-[#6B7280]">
-            minSdk 26 · targetSdk 35 · arm64-v8a
+            com.softfonix.recorder · minSdk 26 · targetSdk 35
           </span>
         </div>
+      </section>
+
+      {/* USB / ADB Direct Setup Card */}
+      <section className="surface-card space-y-3 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222631] pb-3">
+          <div className="flex items-center gap-2.5">
+            <Terminal className="h-4 w-4 text-emerald-400" />
+            <div>
+              <h2 className="text-sm font-semibold text-[#F9FAFB]">
+                Instalación rápida por Cable USB (ADB)
+              </h2>
+              <p className="text-xs text-[#9CA3AF]">
+                En HyperOS activa <strong className="text-[#E5E7EB]">Opciones de desarrollador → Depuración USB</strong> e <strong className="text-[#E5E7EB]">Instalar vía USB</strong>, luego ejecuta estos comandos en tu PC con el APK en la misma carpeta:
+              </p>
+            </div>
+          </div>
+          <button
+            id="copy-adb-commands"
+            type="button"
+            onClick={handleCopyAdb}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#2C3342] bg-[#161A22] px-3 py-1.5 text-xs font-medium text-[#E5E7EB] transition hover:border-emerald-500/40"
+          >
+            {copiedAdb ? (
+              <>
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                ¡Comandos copiados!
+              </>
+            ) : (
+              <>
+                <ClipboardCopy className="h-3.5 w-3.5" />
+                Copiar comandos ADB
+              </>
+            )}
+          </button>
+        </div>
+
+        <pre className="overflow-x-auto rounded-lg border border-[#222631] bg-[#0B0D11] p-3 font-mono text-[11px] leading-relaxed text-[#E5E7EB]">
+          {ADB_SNIPPET}
+        </pre>
+        <p className="text-[11px] text-[#6B7280]">
+          También tienes los scripts listos en el repositorio: <code className="font-mono text-[#9CA3AF]">scripts/install-usb-windows.ps1</code> (PowerShell) y <code className="font-mono text-[#9CA3AF]">scripts/install-usb-unix.sh</code> (macOS/Linux).
+        </p>
       </section>
 
       <div className="grid gap-6 xl:grid-cols-12">
@@ -270,7 +331,7 @@ export function PhoneIntegrationClient({
           <div className="flex items-center justify-between border-b border-[#222631] pb-3">
             <div>
               <h2 className="text-sm font-semibold text-[#F9FAFB]">
-                Emparejamiento en 1 clic con la app Android
+                Emparejamiento en 1 clic con Softfonix Android
               </h2>
               <p className="text-xs text-[#9CA3AF]">
                 Genera el bloque JSON y pégalo dentro de Configuración en tu Redmi Note 14.
@@ -378,7 +439,7 @@ export function PhoneIntegrationClient({
         <section className="surface-card space-y-3 p-5 xl:col-span-5">
           <div className="border-b border-[#222631] pb-3">
             <h2 className="text-sm font-semibold text-[#F9FAFB]">
-              Checklist de puesta en marcha (MIUI / HyperOS)
+              Checklist de puesta en marcha (HyperOS)
             </h2>
             <p className="text-xs text-[#9CA3AF]">
               Marca cada paso al dejar listo tu Redmi Note 14 antes de ir a clase.

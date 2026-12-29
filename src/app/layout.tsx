@@ -18,8 +18,8 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "AulaGranola — Notas Híbridas y Conocimiento Universitario",
-    template: "%s | AulaGranola",
+    default: "Softfonix — Notas Híbridas y Conocimiento Universitario",
+    template: "%s | Softfonix",
   },
   description:
     "Panel productivo estilo Granola AI para grabaciones locales (whisper.cpp), notas ancla en vivo, resúmenes con Gemini Flash-Lite, chat con citas y aprobación de eventos hacia Google Calendar.",

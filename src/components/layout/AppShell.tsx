@@ -51,7 +51,7 @@ export function AppShell({
             </div>
             <div>
               <div className="text-sm font-semibold tracking-tight text-[#F9FAFB]">
-                AulaGranola
+                Softfonix
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-[#9CA3AF]">
                 <span
@@ -192,7 +192,7 @@ export function AppShell({
           <div className="flex h-7 w-7 items-center justify-center rounded-md border border-emerald-500/25 bg-emerald-500/12 text-emerald-400">
             <Mic className="h-3.5 w-3.5" />
           </div>
-          <span className="text-sm font-semibold text-white">AulaGranola</span>
+          <span className="text-sm font-semibold text-white">Softfonix</span>
         </Link>
         <div className="flex items-center gap-2">
           <Link

@@ -51,7 +51,7 @@ android-app/app/src/main/cpp/whisper.cpp/
 android-app/local.properties
 android-app/.idea/
 public/downloads/*.apk
-AulaGranola-RedmiNote14-arm64.apk
+Softfonix-RedmiNote14-arm64.apk
 *.iml
 *.apk
 *.aab

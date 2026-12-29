@@ -7,9 +7,9 @@ El proyecto en `/android-app` ya integra **compilación real** de `whisper.cpp` 
 ## 1. Instalación rápida en el Redmi Note 14 (Sin Android Studio)
 
 1. Descarga el APK compilado:
-   - Desde la vista web **`/celular`** (**Descargar APK**) o copia `AulaGranola-RedmiNote14-arm64.apk` al teléfono.
+   - Desde la vista web **`/celular`** (**Descargar APK**) o copia `Softfonix-RedmiNote14-arm64.apk` al teléfono.
 2. Ábrelo y acepta **Instalar aplicaciones desconocidas**.
-3. Al abrir **AulaGranola**:
+3. Al abrir **Softfonix**:
    - Pulsa el banner amarillo **"Descargar modelo Whisper Español (57 MB)"** conectado a Wi-Fi (se guarda en `filesDir/models/ggml-base-q5_1.bin` con verificación de tamaño y descarga atómica `.part`).
    - Cuando termine, verás el indicador verde: **"Whisper C++ ARM64 + Silero VAD listos (100% offline)"**.
 4. Emparejamiento en 1 clic con Vercel + Supabase:
@@ -66,9 +66,9 @@ Si no hay señal Wi-Fi/datos al pulsar **Detener y Sincronizar Clase**, `ApiSync
 > Aplica estos 4 ajustes para que Xiaomi no cierre el servicio en clases de 1:30–1:40 h con pantalla apagada:
 
 1. **Ahorro de batería → Sin restricciones**:
-   Mantén pulsado `AulaGranola` → *Información de la aplicación* → *Ahorro de batería* → **Sin restricciones**.
+   Mantén pulsado `Softfonix` → *Información de la aplicación* → *Ahorro de batería* → **Sin restricciones**.
 2. **Inicio automático en segundo plano → Activado**.
 3. **Bloquear en multitarea**:
-   Abre apps recientes → mantén pulsada `AulaGranola` → pulsa el **Candado**.
+   Abre apps recientes → mantén pulsada `Softfonix` → pulsa el **Candado**.
 4. **Desactivar "Pausar actividad de la app si no se usa"**.
 5. *(Recomendado)* Activa **No molestar** durante clase para evitar interrupciones en `AudioRecord`.

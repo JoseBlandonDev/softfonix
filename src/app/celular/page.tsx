@@ -19,7 +19,7 @@ export default async function CelularPage() {
     process.cwd(),
     "public",
     "downloads",
-    "AulaGranola-RedmiNote14-arm64.apk"
+    "Softfonix-RedmiNote14-arm64.apk"
   );
   let apkAvailable = false;
   let apkSizeMb: string | null = null;

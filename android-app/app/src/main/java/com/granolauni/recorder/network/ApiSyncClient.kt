@@ -130,7 +130,7 @@ class ApiSyncClient(
                     IngestResult(
                         ok = true,
                         statusCode = response.code,
-                        message = "Sincronizado con AulaGranola (HTTP ${response.code})."
+                        message = "Sincronizado con Softfonix (HTTP ${response.code})."
                     )
                 } else {
                     IngestResult(
@@ -234,7 +234,7 @@ class ApiSyncClient(
     }
 
     companion object {
-        private const val PREFS_NAME = "aula_granola_prefs"
+        private const val PREFS_NAME = "softfonix_prefs"
         private const val KEY_BASE_URL = "api_base_url"
         private const val KEY_API_KEY = "ingest_api_key"
         private const val KEY_DRIVE_URL = "drive_folder_url"

@@ -30,7 +30,7 @@ const IngestPayloadSchema = z.object({
 });
 
 function getExpectedApiKey(): string {
-  return process.env.INGEST_API_KEY?.trim() || "granola-uni-dev-key-2026";
+  return process.env.INGEST_API_KEY?.trim() || "softfonix-uni-dev-key-2026";
 }
 
 export async function POST(req: NextRequest) {

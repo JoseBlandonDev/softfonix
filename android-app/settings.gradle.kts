@@ -27,5 +27,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AulaGranolaRecorder"
+rootProject.name = "SoftfonixRecorder"
 include(":app")

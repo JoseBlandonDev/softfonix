@@ -106,7 +106,7 @@ export async function createGoogleCalendarEvent(
     evento.descripcion || "",
     materia ? `Materia: ${materia.nombre} (${materia.codigo})` : "",
     `Tipo detectado: ${evento.tipo.toUpperCase()}`,
-    "Creado automáticamente desde AulaGranola.",
+    "Creado automáticamente desde Softfonix.",
   ].filter(Boolean);
 
   const response = await fetch(`${GOOGLE_CALENDAR_API}/calendars/${calendarId}/events`, {

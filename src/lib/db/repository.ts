@@ -21,7 +21,7 @@ import type {
   TareaConContexto,
 } from "@/types/domain";
 
-const LOCAL_STATE_PATH = path.join("/tmp", "aula-granola-state.json");
+const LOCAL_STATE_PATH = path.join("/tmp", "softfonix-state.json");
 
 function readLocalState(): LocalStoreState {
   try {

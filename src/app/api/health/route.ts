@@ -4,7 +4,7 @@ import { getStorageMode, listMaterias } from "@/lib/db/repository";
 import { isGoogleCalendarConfigured } from "@/lib/google/calendar";
 
 function getExpectedApiKey(): string {
-  return process.env.INGEST_API_KEY?.trim() || "granola-uni-dev-key-2026";
+  return process.env.INGEST_API_KEY?.trim() || "softfonix-uni-dev-key-2026";
 }
 
 export async function GET(req: NextRequest) {

@@ -14,7 +14,7 @@ add_library(
 find_library(log-lib log)
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/whisper.cpp/CMakeLists.txt")
-    message(STATUS "AulaGranola: Compilando whisper.cpp REAL para Redmi Note 14 ARMv8.2-A (FP16+DotProd)")
+    message(STATUS "Softfonix: Compilando whisper.cpp REAL para Redmi Note 14 ARMv8.2-A (FP16+DotProd)")
     set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
     set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -42,7 +42,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/whisper.cpp/CMakeLists.txt")
         android
     )
 else()
-    message(WARNING "AulaGranola: whisper.cpp no encontrado; compilando stub seguro. Ejecuta scripts/fetch-native-deps.sh.")
+    message(WARNING "Softfonix: whisper.cpp no encontrado; compilando stub seguro. Ejecuta scripts/fetch-native-deps.sh.")
     target_link_libraries(
         granola_whisper_jni
         PRIVATE

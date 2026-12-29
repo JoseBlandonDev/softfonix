@@ -22,7 +22,7 @@ let cachedClient: SupabaseClient | null = null;
 /**
  * Devuelve el cliente de Supabase usando service_role en el servidor (o anon key como respaldo).
  * Retorna `null` cuando las variables de entorno aún no están configuradas, activando el
- * repositorio local persistente en `/tmp/aula-granola-state.json`.
+ * repositorio local persistente en `/tmp/softfonix-state.json`.
  */
 export function getSupabaseServerClient(): SupabaseClient | null {
   if (!isSupabaseConfigured()) return null;

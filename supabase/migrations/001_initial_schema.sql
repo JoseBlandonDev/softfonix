@@ -1,5 +1,5 @@
 -- =============================================================================
--- AulaGranola — 001_initial_schema.sql
+-- Softfonix — 001_initial_schema.sql
 -- Esquema PostgreSQL + pgvector para Supabase ($0/mes Free Tier)
 -- =============================================================================
 

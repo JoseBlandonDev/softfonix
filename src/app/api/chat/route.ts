@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
       .map((m) => `${m.role === "user" ? "Estudiante" : "Asistente"}: ${m.content}`)
       .join("\n");
 
-    const systemInstruction = `Eres AulaGranola Chat, un asistente académico que responde preguntas sobre las clases grabadas del estudiante.
+    const systemInstruction = `Eres Softfonix Chat, un asistente académico que responde preguntas sobre las clases grabadas del estudiante.
 Reglas estrictas:
 1. Responde ÚNICAMENTE con información respaldada por las fuentes entregadas y las fechas detectadas.
 2. Cita SIEMPRE las fuentes usando el formato exacto [Materia - YYYY-MM-DD - MM:SS] al final de cada afirmación relevante.
