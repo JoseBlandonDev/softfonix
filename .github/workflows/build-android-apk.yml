@@ -58,5 +58,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: "Softfonix ${{ github.ref_name }} — Xiaomi Redmi Note 14 (Real-Time Offline ES)"
-          body: "APK compilado automáticamente para Xiaomi Redmi Note 14 (arm64-v8a, com.softfonix.recorder) con transcripción en tiempo real en español (whisper.cpp -O3 ARMv8.2-A FP16+DotProd, 4 hilos, audio_ctx completo, Silero VAD con pre-roll 320 ms), soporte para ggml-base-q8_0.bin (78 MB) y ggml-small-q5_1.bin (181 MB), guardado incremental inmediato en disco, biblioteca local, organizador de materias propio (sin datos falsos) y API Web opcional desactivada por defecto."
+          body: "APK Softfonix para Xiaomi Redmi Note 14 (arm64). v0.4.1: transcripción solo español reforzada (filtro de tokens ingleses, beam search, prompt neutro). Modelos base-q8_0 y small-q5_1. Ver CHANGELOG.md."
           files: Softfonix-RedmiNote14-arm64.apk

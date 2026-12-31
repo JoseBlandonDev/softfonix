@@ -41,7 +41,9 @@ object WhisperCppNative {
         contextPtr: Long,
         audioSamples: FloatArray,
         language: String,
-        nThreads: Int
+        nThreads: Int,
+        beamSize: Int,
+        initialPrompt: String
     ): String
     external fun freeContext(contextPtr: Long)
 }
@@ -100,7 +102,9 @@ class WhisperCppEngine : WhisperEngine {
             contextPtr = contextPtr,
             audioSamples = processed,
             language = language,
-            nThreads = nThreads
+            nThreads = nThreads,
+            beamSize = BEAM_SIZE,
+            initialPrompt = SPANISH_CLASS_PROMPT
         )
         return cleanWhisperHallucinations(raw)
     }
@@ -115,6 +119,13 @@ class WhisperCppEngine : WhisperEngine {
     }
 
     companion object {
+        /** Beam search: 1 = greedy (rápido); 3 = más preciso (recomendado). */
+        const val BEAM_SIZE = 3
+
+        /** Prompt neutro en español: fija idioma, tildes y puntuación. No contiene datos ficticios. */
+        const val SPANISH_CLASS_PROMPT =
+            "Transcripción de una clase universitaria en español. El profesor explica los conceptos con claridad, usando tildes y puntuación correctas."
+
         private val HALLUCINATION_SUBSTRINGS = listOf(
             "subtítulos realizados por",
             "subtitulos realizados por",

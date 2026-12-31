@@ -71,3 +71,7 @@ Sistema personal de grabación local (`whisper.cpp` + Silero VAD en Xiaomi Redmi
 - [x] Guardado incremental crash-proof en disco (`flush` + `fd.sync()` por segmento y `flushHeader()` periódico en WAV cada 5 s)
 - [x] Eliminación total de datos falsos en Web, Supabase (`seed.sql` limpio + migración `002_remove_demo_seed_data.sql`) y Android, más CRUD completo de materias/clases/tareas e importador `.txt`
 
+
+## Fase 8 — v0.4.1
+- [x] Filtro solo-español (logits), beam search, prompt neutro
+- [x] Documentación completa (AGENTS, CONTRIBUTING, docs/, plantillas)
