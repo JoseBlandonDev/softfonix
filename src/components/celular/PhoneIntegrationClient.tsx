@@ -36,26 +36,26 @@ adb shell pm grant com.softfonix.recorder android.permission.RECORD_AUDIO
 adb shell pm grant com.softfonix.recorder android.permission.POST_NOTIFICATIONS
 adb shell dumpsys deviceidle whitelist +com.softfonix.recorder
 adb shell cmd appops set com.softfonix.recorder RUN_IN_BACKGROUND allow
-adb shell am start -n com.softfonix.recorder/com.granolauni.recorder.MainActivity --es pair_url "https://tu-app.vercel.app" --es pair_key "TU_INGEST_API_KEY"`;
+adb shell rm -f /sdcard/Android/data/com.softfonix.recorder/files/models/ggml-tiny-q5_1.bin`;
 
 const CHECKLIST_ITEMS = [
   {
     id: "apk",
-    title: "Instalar Softfonix en tu Xiaomi Redmi Note 14",
+    title: "Instalar Softfonix v0.4.0 en tu Xiaomi Redmi Note 14",
     detail:
-      "Descarga Softfonix-RedmiNote14-arm64.apk e instálalo por cable USB (comandos ADB de abajo) o directamente en el teléfono permitiendo 'Instalar aplicaciones desconocidas'.",
+      "Descarga Softfonix-RedmiNote14-arm64.apk e instálalo por cable USB (comandos ADB de abajo) o directamente en el teléfono.",
   },
   {
     id: "model",
-    title: "Descargar el modelo Whisper en Wi-Fi (57 MB, dentro de la app)",
+    title: "Descargar el modelo Whisper Español (Wi-Fi, una vez)",
     detail:
-      "Al abrir Softfonix pulsa 'Descargar modelo Whisper Español (57 MB)'. Se guarda localmente en el teléfono; 100% offline durante clase.",
+      "Al abrir Softfonix elige 'Base Q8 (78 MB · Tiempo Real)' o 'Small Q5 (181 MB · Alta Precisión)'. Se guarda localmente y funciona 100% offline.",
   },
   {
-    id: "pair",
-    title: "Pegar la configuración de emparejamiento en 1 clic",
+    id: "subjects",
+    title: "Crear tus materias reales (opcional)",
     detail:
-      "Copia el JSON de abajo, toca el ícono de ajustes (engranaje) dentro de la app y pulsa 'Pegar JSON del Panel Web' → 'Probar conexión'.",
+      "En la pestaña 'Materias' crea tus cursos y horarios reales, o graba directo con 'Grabación libre'. No hay datos falsos precargados.",
   },
   {
     id: "miui",
@@ -64,10 +64,10 @@ const CHECKLIST_ITEMS = [
       "Información de la app → Ahorro de batería → 'Sin restricciones', activa 'Inicio automático' y bloquea la app con candado en recientes.",
   },
   {
-    id: "drive",
-    title: "Configurar Autosync para Google Drive (Solo Wi-Fi)",
+    id: "pair",
+    title: "Conectar API Web solo cuando tú decidas (opcional)",
     detail:
-      "Sincroniza /Documents/Clases hacia tu carpeta de Drive en modo 'Solo subir' para conservar los .wav de 16 kHz sin gastar datos.",
+      "La sincronización está desactivada por defecto: todo se transcribe y guarda en tu celular. Actívala en Ajustes cuando quieras enviarlo al panel web.",
   },
 ];
 
@@ -257,10 +257,11 @@ export function PhoneIntegrationClient({
             Softfonix-RedmiNote14-arm64.apk
           </h2>
           <p className="max-w-xl text-xs leading-relaxed text-[#9CA3AF]">
-            Paquete <code className="font-mono text-[#E5E7EB]">com.softfonix.recorder</code> con Foreground Service para clases de 1:40 h con pantalla apagada,{" "}
-            <code className="font-mono text-[#E5E7EB]">whisper.cpp</code> ARMv8.2-A FP16+DotProd (4 hilos, español),{" "}
-            <code className="font-mono text-[#E5E7EB]">silero_vad.onnx</code> integrado y descargador Wi-Fi de{" "}
-            <code className="font-mono text-[#E5E7EB]">ggml-base-q5_1.bin</code>.
+            Paquete <code className="font-mono text-[#E5E7EB]">com.softfonix.recorder</code> v0.4.0 con transcripción en tiempo real en español,{" "}
+            <code className="font-mono text-[#E5E7EB]">whisper.cpp</code> ARMv8.2-A FP16+DotProd (-O3, 4 hilos),{" "}
+            <code className="font-mono text-[#E5E7EB]">silero_vad.onnx</code> con pre-roll de 320 ms, guardado incremental inmediato y soporte para{" "}
+            <code className="font-mono text-[#E5E7EB]">ggml-base-q8_0.bin</code> (78 MB) o{" "}
+            <code className="font-mono text-[#E5E7EB]">ggml-small-q5_1.bin</code> (181 MB).
           </p>
         </div>
 

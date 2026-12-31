@@ -21,10 +21,10 @@ interface ChatMessage {
 }
 
 const STARTER_PROMPTS = [
-  "¿Qué advirtió el profesor de Álgebra sobre el teorema Rango-Nulidad?",
-  "¿Cuándo son mis próximos parciales, quizzes y entregas?",
-  "¿Por qué debemos usar DIP con inyección por constructor en el Taller 2?",
-  "¿Cómo se analizan los sistemas lineales con parámetro k?",
+  "¿Qué fechas de evaluaciones o entregas mencionaron en mis clases?",
+  "Resume las aclaraciones importantes que marqué como ancla.",
+  "¿Qué temas principales se vieron en mi última grabación?",
+  "¿Qué tareas quedaron pendientes por resolver?",
 ];
 
 interface ChatWorkspaceClientProps {
@@ -119,7 +119,7 @@ export function ChatWorkspaceClient({ materias }: ChatWorkspaceClientProps) {
                 : "border-[#222631] bg-[#14171D] text-[#9CA3AF] hover:text-white"
             }`}
           >
-            Todas las 6 materias
+            Todas las materias
           </button>
           {materias.map((m) => (
             <button

@@ -12,12 +12,13 @@
 #endif
 
 /**
- * Bridge JNI real para whisper.cpp con `ggml-base-q5_1.bin`.
- * Configuración optimizada para Xiaomi Redmi Note 14 (Helio G99-Ultra / Dimensity 7025-Ultra · ARMv8.2-A FP16+DotProd):
- *   - use_gpu = false (CPU NEON + DotProd puro sin incompatibilidades Mali/IMG)
+ * Bridge JNI real para whisper.cpp (ggml-base-q8_0.bin / ggml-small-q5_1.bin).
+ * Configuración optimizada para Xiaomi Redmi Note 14 (ARMv8.2-A FP16+DotProd):
+ *   - use_gpu = false (CPU NEON + DotProd puro)
  *   - n_threads = 4
- *   - language = "es"
- *   - no_context = true (evita bucles de repetición entre bloques de 10–15 s)
+ *   - audio_ctx = 0 (contexto completo entrenado de 1500 frames)
+ *   - temperature_inc = 0.0f (sin re-decodificaciones lentas en bucle)
+ *   - sin initial_prompt falso
  */
 extern "C" {
 
@@ -90,25 +91,30 @@ Java_com_granolauni_recorder_whisper_WhisperCppNative_fullTranscribeChunk(
     params.translate = false;
     params.detect_language = false;
     params.language = language;
-    params.n_threads = nThreads > 0 ? nThreads : 2;
+    params.n_threads = nThreads > 0 ? nThreads : 4;
     params.greedy.best_of = 1;
     params.no_context = true;
-    params.single_segment = false;
-    params.no_speech_thold = 0.75f;
-
-    // Ajustar audio_ctx a la duración real del bloque (evita procesar 30s completos en bloques de 6-10s)
-    const int neededCtx = static_cast<int>((static_cast<double>(sampleCount) / 16000.0 / 30.0) * 1500.0) + 128;
-    const int roundedCtx = ((neededCtx + 63) / 64) * 64;
-    params.audio_ctx = roundedCtx < 256 ? 256 : (roundedCtx > 1500 ? 1500 : roundedCtx);
-
-    params.initial_prompt =
-        "Clase universitaria de Ingeniería de Sistemas en español: cálculo, álgebra lineal, matrices, programación, algoritmos, física, parcial, quiz, taller.";
+    params.no_timestamps = true;
+    params.single_segment = true;
+    params.suppress_blank = true;
+    params.suppress_nst = true;
+    params.audio_ctx = 0; // Preservar los 1500 frames de atención entrenados
+    params.temperature = 0.0f;
+    params.temperature_inc = 0.0f; // Evita hasta 6 re-decodificaciones lentas en audio ruidoso
+    params.no_speech_thold = 0.6f;
+    params.logprob_thold = -1.0f;
+    params.entropy_thold = 2.4f;
+    params.initial_prompt = nullptr;
 
     int rc = whisper_full(ctx, params, pcm.data(), sampleCount);
     std::string transcript;
     if (rc == 0) {
         const int nSegments = whisper_full_n_segments(ctx);
         for (int i = 0; i < nSegments; ++i) {
+            const float noSpeechProb = whisper_full_get_segment_no_speech_prob(ctx, i);
+            if (noSpeechProb > 0.72f) {
+                continue;
+            }
             const char *txt = whisper_full_get_segment_text(ctx, i);
             if (txt != nullptr) {
                 if (!transcript.empty()) transcript += " ";

@@ -27,12 +27,29 @@ class OnnxSileroVad private constructor(
     private var hiddenH = FloatArray(2 * 1 * 64)
     private var cellC = FloatArray(2 * 1 * 64)
     private val srArray = longArrayOf(sampleRate)
-    private val fallback = EnergyVadFallback(rmsThreshold = 200.0)
+    private val fallback = EnergyVadFallback(rmsThreshold = 260.0)
+
+    fun resetState() {
+        stateV5.fill(0f)
+        contextV5.fill(0f)
+        hiddenH.fill(0f)
+        cellC.fill(0f)
+    }
+
+    private fun frameRms(frame: ShortArray, count: Int): Double {
+        if (count <= 0) return 0.0
+        var sumSq = 0.0
+        for (i in 0 until count) {
+            val s = frame[i].toDouble()
+            sumSq += s * s
+        }
+        return kotlin.math.sqrt(sumSq / count)
+    }
 
     override fun hasSpeech(frame: ShortArray, count: Int): Boolean {
-        val rmsPass = fallback.hasSpeech(frame, count)
+        val rms = frameRms(frame, count)
         if (count < WINDOW_SIZE) {
-            return rmsPass
+            return rms >= 260.0
         }
 
         return runCatching {
@@ -107,13 +124,13 @@ class OnnxSileroVad private constructor(
                     copyNestedFloatState(result[2].value, cellC)
                 }
 
-                outProb >= threshold || rmsPass
+                outProb >= threshold && rms >= MIN_SPEECH_RMS
             }.also {
                 tempTensors.forEach { t -> runCatching { t.close() } }
             }
         }.getOrElse { err ->
             Log.w(TAG, "Error ejecutando Silero VAD, usando respaldo RMS: ${err.message}")
-            rmsPass
+            fallback.hasSpeech(frame, count)
         }
     }
 
@@ -142,6 +159,7 @@ class OnnxSileroVad private constructor(
     companion object {
         private const val TAG = "OnnxSileroVad"
         private const val WINDOW_SIZE = 512 // 32 ms @ 16 kHz
+        private const val MIN_SPEECH_RMS = 85.0
 
         fun createOrFallback(context: Context): VoiceActivityDetector {
             return runCatching {

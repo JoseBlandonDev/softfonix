@@ -35,6 +35,7 @@ class WavFileWriter(
         dataBytesWritten = 0L
     }
 
+    @Synchronized
     fun writePcm16(samples: ShortArray, count: Int) {
         val out = raf ?: return
         if (count <= 0) return
@@ -47,6 +48,17 @@ class WavFileWriter(
         dataBytesWritten += (count * 2).toLong()
     }
 
+    @Synchronized
+    fun flushHeader() {
+        val out = raf ?: return
+        runCatching {
+            val pos = out.filePointer
+            writeWavHeader(out, dataBytesWritten)
+            out.seek(pos)
+        }
+    }
+
+    @Synchronized
     fun close() {
         val out = raf ?: return
         try {
@@ -85,25 +97,20 @@ class WavFileWriter(
     companion object {
         fun resolveLectureWavFile(context: Context, subjectFolderName: String, now: Date = Date()): File {
             val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now)
-            val timeStr = SimpleDateFormat("HHmm", Locale.US).format(now)
+            val timeStr = SimpleDateFormat("HHmmss", Locale.US).format(now)
 
-            // Preferimos carpeta pública Documentos/Clases/[Materia] para Autosync a Google Drive.
+            // Preferimos carpeta pública Documentos/Clases/[Materia] para acceso fácil o Autosync a Drive.
             val docsRoot = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
             val preferredDir = File(docsRoot, "Clases/$subjectFolderName")
             val dir = if (preferredDir.exists() || preferredDir.mkdirs()) {
                 preferredDir
             } else {
-                // Fallback seguro de scoped storage (si el usuario aún no dio permiso en Android 11+)
+                // Fallback seguro de scoped storage
                 File(context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS), "Clases/$subjectFolderName")
                     .apply { mkdirs() }
             }
 
-            val baseFile = File(dir, "$dateStr.wav")
-            return if (!baseFile.exists()) {
-                baseFile
-            } else {
-                File(dir, "${dateStr}_${timeStr}.wav")
-            }
+            return File(dir, "${dateStr}_${timeStr}.wav")
         }
     }
 }

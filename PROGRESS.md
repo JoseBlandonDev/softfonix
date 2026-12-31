@@ -60,3 +60,14 @@ Sistema personal de grabación local (`whisper.cpp` + Silero VAD en Xiaomi Redmi
 - [x] Corrección de advertencia `Icons.AutoMirrored.Rounded.HelpOutline` en `MainActivity.kt`
 - [x] Verificar rebuild `Softfonix-RedmiNote14-arm64.apk`, `npm run build` / `lint`, commit y smoke tests finales
 - [x] Auto-emparejamiento USB Zero-Touch (`pair_url`/`pair_key`/`pair_drive` Intent + `adb push` de `ggml-base-q5_1.bin` a `externalFilesDir/models`), botón GitHub Release en `/celular` y workflow CI `.github/workflows/build-android-apk.yml`
+
+## Fase 7: Softfonix v0.4.0 — Tiempo Real, Calidad Real y Cero Datos Falsos (Local-First)
+- [x] CMakeLists.txt fuerza `-O3 -DNDEBUG -march=armv8.2-a+fp16+dotprod` en Debug y Release (antes de `add_subdirectory(whisper.cpp)`)
+- [x] `whisper_jni_stub.cpp`: `audio_ctx = 0` (1500 frames), `n_threads = 4`, `temperature_inc = 0.0f`, `no_timestamps = true`, `single_segment = true`, `suppress_nst = true`, sin `initial_prompt` falso y filtro `no_speech_prob > 0.72f`
+- [x] `OnnxSileroVad.kt` + `SileroVadChunker.kt`: eliminado el bypass `|| rmsPass`, añadido pre-roll 320 ms, pausas naturales en tiempo real (max 5.6 s con solapamiento 160 ms) y medidor RMS en vivo
+- [x] `AudioPreProcessor.kt`: filtro paso-alto 80 Hz, normalización de pico acotada (max 8x) y padding 150/200 ms + limpieza de alucinaciones Whisper
+- [x] `ModelDownloadManager.kt`: default `ggml-base-q8_0.bin` (78 MB) + selector `ggml-small-q5_1.bin` (181 MB), compatibilidad temporal con `base-q5_1` y purga automática de `ggml-tiny-q5_1.bin`
+- [x] `LocalStudyRepository.kt` + `MainActivity.kt` (3 pestañas: `Grabar` con transcripción en vivo y auto-scroll, `Grabaciones` biblioteca local con buscar/copiar/compartir/eliminar/enviar opcional, `Materias` CRUD personal + `Ajustes` con API opcional desactivada por defecto)
+- [x] Guardado incremental crash-proof en disco (`flush` + `fd.sync()` por segmento y `flushHeader()` periódico en WAV cada 5 s)
+- [x] Eliminación total de datos falsos en Web, Supabase (`seed.sql` limpio + migración `002_remove_demo_seed_data.sql`) y Android, más CRUD completo de materias/clases/tareas e importador `.txt`
+

@@ -18,6 +18,7 @@
 /.wget-hsts
 /.dotnet/
 /upload/
+/JoseBlandonDev/
 
 # Dependencies & Node / Next.js
 /node_modules

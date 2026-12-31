@@ -57,6 +57,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: "Softfonix ${{ github.ref_name }} — Xiaomi Redmi Note 14 (ARMv8.2 DotProd + Silero VAD)"
-          body: "APK compilado automáticamente para Xiaomi Redmi Note 14 (arm64-v8a, com.softfonix.recorder) con whisper.cpp ARMv8.2-A FP16+DotProd, Silero VAD ONNX, soporte de modelo por Wi-Fi o USB ADB y auto-emparejamiento Zero-Touch con Vercel/Supabase."
+          name: "Softfonix ${{ github.ref_name }} — Xiaomi Redmi Note 14 (Real-Time Offline ES)"
+          body: "APK compilado automáticamente para Xiaomi Redmi Note 14 (arm64-v8a, com.softfonix.recorder) con transcripción en tiempo real en español (whisper.cpp -O3 ARMv8.2-A FP16+DotProd, 4 hilos, audio_ctx completo, Silero VAD con pre-roll 320 ms), soporte para ggml-base-q8_0.bin (78 MB) y ggml-small-q5_1.bin (181 MB), guardado incremental inmediato en disco, biblioteca local, organizador de materias propio (sin datos falsos) y API Web opcional desactivada por defecto."
           files: Softfonix-RedmiNote14-arm64.apk

@@ -360,7 +360,7 @@ export async function summarizeClass(
           .join("\n")
       : "(Sin anclas manuales tomadas durante esta clase)";
 
-  const systemInstruction = `Eres un asistente académico senior para un estudiante de Ingeniería de Sistemas en Colombia (zona horaria America/Bogota, UTC-5).
+  const systemInstruction = `Eres un asistente académico senior para un estudiante universitario en Colombia (zona horaria America/Bogota, UTC-5).
 Tu tarea es fusionar la transcripción local de whisper.cpp con las notas ancla en vivo del estudiante (estilo Granola AI) siguiendo estrictamente la plantilla de la materia.
 Reglas:
 1. Responde ÚNICAMENTE en JSON válido según el esquema.

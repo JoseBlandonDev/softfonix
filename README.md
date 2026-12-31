@@ -1,133 +1,67 @@
-# Softfonix — Notas Híbridas, Transcripción Local y Resumen IA para Clases Universitarias
+# Softfonix v0.4.0 — Transcripción Local en Tiempo Real y Notas Híbridas
 
-MVP full-stack inspirado en **Granola AI**, diseñado para un estudiante de Ingeniería de Sistemas (6 materias, 3 clases/día de martes a viernes, ~1:30–1:40 h por sesión) con arquitectura **$0/mes** en la nube y transcripción **100% local** en un **Xiaomi Redmi Note 14** (Helio G99-Ultra / Dimensity 7025-Ultra, ARMv8.2-A FP16+DotProd, 8 GB / 256 GB).
+Sistema **100% local-first** para grabar clases en **Xiaomi Redmi Note 14** (`arm64-v8a`, ARMv8.2-A FP16+DotProd), transcribir **en tiempo real en español** sin pagar APIs de audio y guardar cada frase al instante en disco. Inicia **completamente limpio (sin materias ni datos falsos)**: tú creas y organizas tus propias materias, horarios y grabaciones. La conexión al panel web/API (Next.js + Supabase + Gemini) es **totalmente opcional** y viene desactivada por defecto.
 
 ---
 
-## Arquitectura del Monorepo
+## Qué cambió en v0.4.0
+- **Motor Whisper mucho más rápido y preciso en español**:
+  - `CMakeLists.txt` fuerza `-O3 -DNDEBUG -march=armv8.2-a+fp16+dotprod` en compilaciones Debug y Release.
+  - `whisper_jni_stub.cpp` preserva el contexto completo (`audio_ctx = 0`, 1500 frames), usa `n_threads = 4`, desactiva re-decodificaciones lentas (`temperature_inc = 0.0f`), activa `suppress_blank`/`suppress_nst`/`no_timestamps`, filtra segmentos con `no_speech_prob > 0.72f` y elimina cualquier `initial_prompt` falso.
+  - Modelos en la app: **`ggml-base-q8_0.bin` (78 MB · Equilibrado Tiempo Real)** por defecto y **`ggml-small-q5_1.bin` (181 MB · Alta Precisión)** opcional. Elimina automáticamente el antiguo `ggml-tiny-q5_1.bin` de v0.3.5.
+- **VAD real en tiempo real + DSP de voz**:
+  - Corregido el bug `|| rmsPass` en `OnnxSileroVad.kt` (ahora exige probabilidad Silero real `>= 0.45f` y energía mínima).
+  - `SileroVadChunker.kt` usa **pre-roll de 320 ms**, pausas naturales (~1.8 s + 416 ms silencio) y bloques máximos de **5.6 s** con solapamiento de 160 ms para subtítulos en vivo continuos.
+  - `AudioPreProcessor.kt` aplica filtro paso-alto 80 Hz, normalización de pico acotada (hasta 8x) y padding 150/200 ms + filtro de alucinaciones de silencio.
+- **Transcripción en vivo en pantalla y guardado seguro**:
+  - La pestaña **Grabar** muestra la transcripción en vivo con auto-scroll, barra de micrófono y estado VAD (`Voz detectada` / `Transcribiendo...`).
+  - Cada bloque `[MM:SS] texto` se agrega al instante al archivo `.txt` con `flush()` + `fd.sync()`, y la cabecera del `.wav` se actualiza cada 5 s para sobrevivir apagones.
+  - Nueva pestaña **Grabaciones** (buscar, copiar, compartir, eliminar o enviar opcionalmente a tu API) y pestaña **Materias** (crea/edita/elimina tus materias reales y horarios).
+- **Cero datos falsos**:
+  - Eliminadas todas las materias, clases, tareas, eventos y escenarios de demostración en Android, Web y Supabase (`supabase/seed.sql` limpio + migración `supabase/migrations/002_remove_demo_seed_data.sql`).
 
-```text
-Redmi Note 14 (Android · Kotlin + Compose)
-  ├── AudioRecord PCM 16 kHz mono ──► Documentos/Clases/[Materia]/YYYY-MM-DD.wav ──► Autosync ──► Google Drive (>4 TB)
-  ├── Silero VAD (10–15 s) ──► whisper.cpp (ggml-base-q5_1.bin, es, 4 hilos)
-  └── Notas ancla en vivo [MM:SS] + .txt ──► POST /api/clases/ingest (header x-app-key)
-                                                      │
-                                                      ▼
-Next.js 16 App Router (Vercel · $0/mes)
-  ├── /src/lib/ai/gemini-adapter.ts  (Gemini 3.1 Flash-Lite → fallback 3.5 / 2.5 Flash-Lite, JSON estricto)
-  ├── /src/lib/ai/summarizer.ts      (Fusiona plantilla_prompt + notas_ancla_usuario + transcripción)
-  ├── /src/lib/google/calendar.ts    (OAuth2 Calendar v3 · America/Bogota · modo simulación automático)
-  ├── /src/lib/db/repository.ts      (Supabase PostgreSQL + pgvector | fallback local en /tmp)
-  └── Panel Web Oscuro (Linear/Granola):
-        ├── /               Inicio / Hoy (bandeja de aprobación Calendar + checklist + clases + simulador móvil)
-        ├── /materias/[id]  Historial, tareas y editor de plantilla_prompt / horario_json
-        ├── /clases/[id]    Vista híbrida Granola (resumen + anclas + Drive + transcripción buscable)
-        ├── /buscar         Chat RAG transversal con citas clicables [Materia - Fecha - MM:SS]
-        └── /celular        Descarga del APK real arm64-v8a, estado Supabase/Gemini y emparejamiento JSON en 1 clic
+---
+
+## Instalación en Xiaomi Redmi Note 14 (sin necesitar la nube)
+
+### Opción A: Por Cable USB (Windows PowerShell)
+```powershell
+.\scripts\install-usb-windows.ps1
 ```
+*(Opcional: agrega `-Model small-q5` para empujar el modelo de alta precisión de 181 MB).*
 
-### Estructura de carpetas
-- `/` — Aplicación web Next.js 16 (App Router, TypeScript, Tailwind CSS v4, Lucide Icons, Zod)
-- `/supabase/` — Migración SQL `001_initial_schema.sql` (`pgvector`, HNSW, GIN FTS español, RPC `match_clase_chunks`, RLS) y `seed.sql` (6 materias + 2 clases completas)
-- `/android-app/` — Proyecto Android Studio en Kotlin + Jetpack Compose + Foreground Service + CMake/JNI stub para `whisper.cpp` + guía [`SETUP_ANDROID.md`](android-app/SETUP_ANDROID.md)
-- [`PROGRESS.md`](PROGRESS.md) — Checklist de avance por fases
+### Opción B: Por Cable USB (macOS / Linux)
+```bash
+./scripts/install-usb-unix.sh
+```
+*(Opcional: agrega `--model small-q5` para el modelo de 181 MB).*
+
+### Opción C: Directo en el celular
+Descarga `Softfonix-RedmiNote14-arm64.apk` desde **GitHub Releases (`v0.4.0`)**, instálalo, abre la app y descarga el modelo **Base Q8 (78 MB)** o **Small Q5 (181 MB)** en Wi-Fi una sola vez.
+
+### Ajustes recomendados en HyperOS
+1. Info de la app → Ahorro de batería → **Sin restricciones**.
+2. Info de la app → Activar **Inicio automático**.
+3. Apps recientes → poner **candado** a Softfonix.
 
 ---
 
-## Arranque Rápido Local (sin credenciales externas)
+## Panel Web Opcional (Next.js + Supabase + Gemini)
 
-El MVP funciona **de inmediato** con datos de prueba realistas y persistencia local en `/tmp/softfonix-state.json` cuando Supabase, Gemini o Google OAuth2 aún no están configurados:
+La app Android funciona **100% standalone** sin configurar servidor. Cuando decidas conectar el panel web:
+1. En el panel web (`/`), crea tus materias reales con **`+ Nueva materia`** o importa archivos `.txt` con **`Importar Transcripción`**.
+2. Si ya habías ejecutado el antiguo `seed.sql` en Supabase, ejecuta [`supabase/migrations/002_remove_demo_seed_data.sql`](supabase/migrations/002_remove_demo_seed_data.sql) en SQL Editor para limpiar únicamente los registros de demostración antiguos.
+3. En la app Android abre **Ajustes (engranaje)**, activa **"Sincronizar con API Web al detener"** y pega la URL de tu servidor y `x-app-key` (`INGEST_API_KEY`).
 
+### Arranque local del panel web
 ```bash
 npm install
 cp .env.example .env.local
 npm run dev
 ```
 
-Abre `http://localhost:3000`:
-1. Verás las **6 materias**, **4 eventos pendientes** en la bandeja superior, el **checklist maestro** y **2 clases completas** de Álgebra Lineal y POO.
-2. Pulsa **"Simular Ingesta Móvil"** en la barra lateral para enviar un `POST` real a `/api/clases/ingest` usando `x-app-key: softfonix-uni-dev-key-2026`.
-3. Pulsa **"Aprobar (añadir a Calendar)"** en cualquier evento (funciona en modo simulación hasta agregar tus credenciales OAuth2).
-4. Ve a **`/buscar`** y haz una pregunta; haz clic en cualquier cita `[Materia - Fecha - MM:SS]` para saltar directo al minuto en `/clases/[id]?t=MM:SS`.
-
----
-
-## Decisiones Técnicas Clave
-- **Adaptador Gemini REST sin SDK pesado**: Usa `fetch` directo con `responseMimeType: "application/json"` y `responseSchema`, iterando automáticamente entre `GEMINI_MODEL_PRIMARY` (`gemini-3.1-flash-lite`) y `GEMINI_MODEL_FALLBACK` (`gemini-3.5-flash-lite,gemini-2.5-flash-lite`). Si no hay `GEMINI_API_KEY`, activa un extractor determinista local para probar el pipeline completo offline.
-- **Repositorio dual (`Supabase` / `Local JSON`)**: Detecta automáticamente si `NEXT_PUBLIC_SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` tienen valores reales; de lo contrario, persiste en `/tmp/softfonix-state.json`.
-- **Seguridad pragmática para uso personal**: `/api/clases/ingest` está protegido por el header `x-app-key` (`INGEST_API_KEY`) para que el Redmi Note 14 sincronice sin flujos OAuth complejos en el teléfono.
-- **Tailwind CSS v4 + Next.js 16 Turbopack**: Configuración limpia en modo oscuro (obsidiana/grafito con acentos esmeralda y ámbar, responsive escritorio + iPhone).
-
----
-
-## Configuración de Producción ($0/mes)
-
-### 1. Supabase (PostgreSQL + `pgvector`)
-1. Crea un proyecto gratuito en [supabase.com](https://supabase.com).
-2. Ve a **SQL Editor → New Query** y ejecuta en orden:
-   1. [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql)
-   2. [`supabase/seed.sql`](supabase/seed.sql)
-3. Copia tus credenciales desde **Project Settings → API**:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-
-### 2. Gemini API (Solo texto + embeddings 768-dim)
-1. Crea tu clave en Google AI Studio y configúrala en `GEMINI_API_KEY`.
-2. Ajusta opcionalmente:
-   - `GEMINI_MODEL_PRIMARY=gemini-3.1-flash-lite`
-   - `GEMINI_MODEL_FALLBACK=gemini-3.5-flash-lite,gemini-2.5-flash-lite`
-   - `GEMINI_EMBEDDING_MODEL=text-embedding-004`
-
-### 3. Google Calendar API (OAuth2)
-1. En Google Cloud Console habilita **Google Calendar API**.
-2. Crea credenciales **OAuth 2.0 Client ID (Web application)** con redirect URI `http://localhost:3000/api/google/callback` (o tu dominio Vercel).
-3. Obtén un `refresh_token` con el scope `https://www.googleapis.com/auth/calendar.events` (puedes usar `getGoogleOAuthConsentUrl()` en `src/lib/google/calendar.ts` o Google OAuth Playground).
-4. Configura `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GOOGLE_REFRESH_TOKEN` y `GOOGLE_CALENDAR_ID=primary`.
-
-### 4. Despliegue en Vercel
-1. Sube este repositorio a GitHub.
-2. En [vercel.com](https://vercel.com), importa el repositorio (root directory `/`).
-3. Añade las variables de entorno listadas en `.env.example` (incluyendo un `INGEST_API_KEY` seguro).
-4. Despliega (`npm run build`). Luego pega tu URL `https://tu-app.vercel.app` y tu `INGEST_API_KEY` en los ajustes de la app Android.
-
----
-
-## Pruebas rápidas con `curl`
-
-### Ingesta desde el Redmi Note 14 (`POST /api/clases/ingest`)
-```bash
-curl -X POST http://localhost:3000/api/clases/ingest \
-  -H "Content-Type: application/json" \
-  -H "x-app-key: softfonix-uni-dev-key-2026" \
-  -d '{
-    "materia_id": "11111111-1111-4111-8111-111111111101",
-    "fecha": "2026-12-29T12:00:00Z",
-    "duracion_minutos": 95,
-    "transcripcion_raw": "[02:10] Hoy veremos regla de L'\''Hopital para limites 0/0.\n[45:00] El martes 12 de enero a las 07:00 AM tendremos Quiz 2 de limites.\n[80:00] Resuelvan los ejercicios 1 al 10 de Stewart seccion 4.4.",
-    "notas_ancla_usuario": [{"timestamp":"02:10","tipo":"importante","texto":"Verificar indeterminacion 0/0 antes de derivar"}],
-    "drive_audio_url": "https://drive.google.com/file/d/DEMO/view"
-  }'
-```
-
-### Aprobar evento hacia Google Calendar
-```bash
-curl -X POST http://localhost:3000/api/eventos/55555555-5555-4555-8555-555555555501/aprobar
-```
-
-### Chat RAG transversal con citas
-```bash
-curl -X POST http://localhost:3000/api/chat \
-  -H "Content-Type: application/json" \
-  -d '{"query":"Que dijo el profesor sobre Rango-Nulidad?"}'
-```
-
----
-
-## App Android (Redmi Note 14)
-- **Descarga directa (GitHub Release)**: `https://github.com/JoseBlandonDev/softfonix/releases/latest/download/Softfonix-RedmiNote14-arm64.apk` (`com.softfonix.recorder`, `arm64-v8a`, `whisper.cpp` ARMv8.2-A FP16+DotProd + `silero_vad.onnx`).
-- **Instalación y auto-emparejamiento Zero-Touch por USB**:
-  - Windows PowerShell: `.\scripts\install-usb-windows.ps1 -ServerUrl "https://tu-app.vercel.app" -ApiKey "TU_INGEST_API_KEY"`
-  - macOS / Linux: `./scripts/install-usb-unix.sh --server-url "https://tu-app.vercel.app" --api-key "TU_INGEST_API_KEY"`
-  *(Descarga el APK si falta, empuja `ggml-base-q5_1.bin` por USB directo a `Android/data/com.softfonix.recorder/files/models/`, concede permisos, quita Doze y auto-empareja la app vía Intent.)*
-- Consulta [`android-app/SETUP_ANDROID.md`](android-app/SETUP_ANDROID.md) para compilar desde fuente, configurar Autosync con Google Drive y activar las excepciones de batería en Xiaomi HyperOS.
+### Variables de entorno (`.env.example`)
+- `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (opcionales; si faltan usa `/tmp/softfonix-state.json`)
+- `INGEST_API_KEY` (protege `POST /api/clases/ingest` vía header `x-app-key`)
+- `GEMINI_API_KEY`, `GEMINI_MODEL_PRIMARY`, `GEMINI_MODEL_FALLBACK` (opcionales; si faltan usa extractor local)
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GOOGLE_REFRESH_TOKEN`, `GOOGLE_CALENDAR_ID` (opcionales)

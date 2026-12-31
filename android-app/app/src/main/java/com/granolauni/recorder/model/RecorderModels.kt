@@ -17,14 +17,21 @@ data class AnchorNote(
     val texto: String
 )
 
+data class TranscriptSegment(
+    val id: String = UUID.randomUUID().toString(),
+    val timestamp: String,
+    val seconds: Long,
+    val text: String
+)
+
 data class ScheduleSlot(
-    /** Calendar.MONDAY..Calendar.SATURDAY (o ISO 1..7) */
+    /** ISO 1 = Lunes .. 7 = Domingo */
     val isoDayOfWeek: Int,
     val startHour: Int,
     val startMinute: Int,
     val endHour: Int,
     val endMinute: Int,
-    val aula: String
+    val aula: String = ""
 )
 
 data class SubjectItem(
@@ -33,128 +40,114 @@ data class SubjectItem(
     val nombre: String,
     val colorHex: Long,
     val folderName: String,
-    val schedule: List<ScheduleSlot>
+    val schedule: List<ScheduleSlot> = emptyList()
+) {
+    companion object {
+        val FREE_SESSION = SubjectItem(
+            id = "libre",
+            codigo = "LIBRE",
+            nombre = "Grabación libre",
+            colorHex = 0xFF10B981,
+            folderName = "Grabacion_Libre",
+            schedule = emptyList()
+        )
+
+        val PALETTE: List<Long> = listOf(
+            0xFF10B981, // Emerald
+            0xFF0EA5E9, // Sky
+            0xFFF59E0B, // Amber
+            0xFF14B8A6, // Teal
+            0xFFF97316, // Orange
+            0xFF3B82F6  // Blue
+        )
+
+        fun sanitizeFolderName(raw: String, fallback: String = "General"): String {
+            val normalized = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFD)
+                .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+                .replace(Regex("[^A-Za-z0-9]+"), "_")
+                .trim('_')
+            return normalized.ifBlank { fallback }
+        }
+    }
+}
+
+data class SavedLectureSession(
+    val id: String,
+    val subjectId: String,
+    val subjectCodigo: String,
+    val subjectNombre: String,
+    val subjectColorHex: Long,
+    val startedAtIso: String,
+    val displayDate: String,
+    val durationSeconds: Long,
+    val segmentsCount: Int,
+    val wavPath: String,
+    val txtPath: String,
+    val anchorsPath: String,
+    val syncedToApi: Boolean = false
 )
 
 enum class RecorderStatus(val label: String) {
     IDLE("Listo para grabar"),
-    RECORDING("Grabando"),
-    WHISPER_QUEUE("Cola de Whisper"),
-    SYNCING("Sincronizando"),
-    SYNCED("Sincronizado"),
-    ERROR("Error de sincronización")
+    RECORDING("Grabando en vivo"),
+    WHISPER_QUEUE("Finalizando transcripción"),
+    SAVED_LOCAL("Guardado en el celular"),
+    SYNCING("Sincronizando con API"),
+    SYNCED("Guardado y sincronizado"),
+    ERROR("Aviso")
 }
 
 data class RecorderUiState(
     val status: RecorderStatus = RecorderStatus.IDLE,
     val isRecording: Boolean = false,
-    val selectedSubjectId: String = UniversitySubjects.all.first().id,
+    val selectedSubjectId: String = SubjectItem.FREE_SESSION.id,
     val autoSelectedSubjectId: String? = null,
     val elapsedSeconds: Long = 0L,
     val pendingWhisperChunks: Int = 0,
     val transcribedSegmentsCount: Int = 0,
+    val transcriptSegments: List<TranscriptSegment> = emptyList(),
+    val micLevel: Float = 0f,
+    val isSpeechDetected: Boolean = false,
+    val isTranscribingChunk: Boolean = false,
+    val activeSessionId: String? = null,
     val lastWavPath: String? = null,
+    val lastTxtPath: String? = null,
     val lastTranscriptPreview: String = "",
     val anchors: List<AnchorNote> = emptyList(),
-    val statusDetail: String = "Preselección automática lista según horario",
+    val statusDetail: String = "Listo para grabar offline en el celular",
     val driveAudioUrl: String = ""
 )
 
 /**
- * Las 6 materias espejo de `/supabase/seed.sql` (horario Martes–Viernes,
- * 3 clases/día de ~1:40 h con descansos de 20–30 min).
+ * Contenedor en memoria de las materias creadas por el usuario (0 materias falsas por defecto).
  */
 object UniversitySubjects {
-    val all: List<SubjectItem> = listOf(
-        SubjectItem(
-            id = "11111111-1111-4111-8111-111111111101",
-            codigo = "MAT-101",
-            nombre = "Cálculo Diferencial",
-            colorHex = 0xFF0EA5E9,
-            folderName = "Calculo_Diferencial",
-            schedule = listOf(
-                ScheduleSlot(2, 7, 0, 8, 40, "B-204"),
-                ScheduleSlot(4, 7, 0, 8, 40, "B-204")
-            )
-        ),
-        SubjectItem(
-            id = "11111111-1111-4111-8111-111111111102",
-            codigo = "MAT-102",
-            nombre = "Álgebra Lineal",
-            colorHex = 0xFF10B981,
-            folderName = "Algebra_Lineal",
-            schedule = listOf(
-                ScheduleSlot(2, 9, 0, 10, 40, "A-108"),
-                ScheduleSlot(4, 9, 0, 10, 40, "A-108")
-            )
-        ),
-        SubjectItem(
-            id = "11111111-1111-4111-8111-111111111103",
-            codigo = "SIS-201",
-            nombre = "Prog. Orientada a Objetos",
-            colorHex = 0xFFF59E0B,
-            folderName = "Programacion_OOP",
-            schedule = listOf(
-                ScheduleSlot(2, 11, 10, 12, 50, "Lab-302"),
-                ScheduleSlot(5, 7, 0, 8, 40, "Lab-302")
-            )
-        ),
-        SubjectItem(
-            id = "11111111-1111-4111-8111-111111111104",
-            codigo = "SIS-104",
-            nombre = "Matemáticas Discretas",
-            colorHex = 0xFF14B8A6,
-            folderName = "Matematicas_Discretas",
-            schedule = listOf(
-                ScheduleSlot(3, 7, 0, 8, 40, "C-105"),
-                ScheduleSlot(5, 9, 0, 10, 40, "C-105")
-            )
-        ),
-        SubjectItem(
-            id = "11111111-1111-4111-8111-111111111105",
-            codigo = "FIS-101",
-            nombre = "Física Mecánica",
-            colorHex = 0xFFF97316,
-            folderName = "Fisica_Mecanica",
-            schedule = listOf(
-                ScheduleSlot(3, 9, 0, 10, 40, "B-102"),
-                ScheduleSlot(5, 11, 10, 12, 50, "Lab-Fis-1")
-            )
-        ),
-        SubjectItem(
-            id = "11111111-1111-4111-8111-111111111106",
-            codigo = "SIS-205",
-            nombre = "Arq. y Sistemas Operativos",
-            colorHex = 0xFF3B82F6,
-            folderName = "Sistemas_Operativos",
-            schedule = listOf(
-                ScheduleSlot(3, 11, 10, 12, 50, "C-301"),
-                ScheduleSlot(4, 11, 10, 12, 50, "C-301")
-            )
-        )
-    )
-
     @Volatile
-    private var syncedSubjects: List<SubjectItem>? = null
+    private var userSubjects: List<SubjectItem> = emptyList()
 
-    fun current(): List<SubjectItem> = syncedSubjects ?: all
+    fun current(): List<SubjectItem> = userSubjects
 
-    fun applyRemote(subjects: List<SubjectItem>) {
-        if (subjects.isNotEmpty()) {
-            syncedSubjects = subjects
-        }
+    fun pickerList(): List<SubjectItem> = userSubjects + SubjectItem.FREE_SESSION
+
+    fun replaceAll(subjects: List<SubjectItem>) {
+        userSubjects = subjects.filter { it.id != SubjectItem.FREE_SESSION.id }
     }
 
-    fun byId(id: String): SubjectItem =
-        current().firstOrNull { it.id == id } ?: all.firstOrNull { it.id == id } ?: all.first()
+    fun byId(id: String): SubjectItem {
+        if (id == SubjectItem.FREE_SESSION.id) return SubjectItem.FREE_SESSION
+        return userSubjects.firstOrNull { it.id == id } ?: SubjectItem.FREE_SESSION
+    }
 }
 
 object ScheduleMatcher {
     /**
-     * Preselecciona automáticamente la materia según el día y hora actuales en Colombia (UTC-5),
-     * dando una ventana de tolerancia de 15 min antes del inicio de clase.
+     * Preselecciona automáticamente la materia del usuario según día/hora en Colombia (UTC-5),
+     * con ventana de tolerancia de 15 min antes del inicio y 10 min después del cierre.
      */
-    fun pickSubjectForNow(subjects: List<SubjectItem> = UniversitySubjects.all): SubjectItem? {
+    fun pickSubjectForNow(subjects: List<SubjectItem> = UniversitySubjects.current()): SubjectItem? {
+        val withSchedule = subjects.filter { it.schedule.isNotEmpty() }
+        if (withSchedule.isEmpty()) return null
+
         val cal = Calendar.getInstance(TimeZone.getTimeZone("America/Bogota"))
         val isoDay = when (cal.get(Calendar.DAY_OF_WEEK)) {
             Calendar.MONDAY -> 1
@@ -167,8 +160,7 @@ object ScheduleMatcher {
         }
         val nowMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
 
-        // 1. Coincidencia exacta (o 15 min antes)
-        for (subject in subjects) {
+        for (subject in withSchedule) {
             for (slot in subject.schedule) {
                 if (slot.isoDayOfWeek != isoDay) continue
                 val start = slot.startHour * 60 + slot.startMinute - 15
@@ -179,10 +171,9 @@ object ScheduleMatcher {
             }
         }
 
-        // 2. Próxima clase más cercana de la semana
         var best: SubjectItem? = null
         var bestDistance = Int.MAX_VALUE
-        for (subject in subjects) {
+        for (subject in withSchedule) {
             for (slot in subject.schedule) {
                 var dayDiff = slot.isoDayOfWeek - isoDay
                 val slotStart = slot.startHour * 60 + slot.startMinute
@@ -198,6 +189,17 @@ object ScheduleMatcher {
         }
         return best
     }
+}
+
+fun isoDayLabel(isoDay: Int): String = when (isoDay) {
+    1 -> "Lunes"
+    2 -> "Martes"
+    3 -> "Miércoles"
+    4 -> "Jueves"
+    5 -> "Viernes"
+    6 -> "Sábado"
+    7 -> "Domingo"
+    else -> "Día $isoDay"
 }
 
 fun formatElapsedTimestamp(totalSeconds: Long): String {

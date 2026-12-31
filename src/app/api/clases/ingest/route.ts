@@ -5,6 +5,7 @@ import { embedText768, isGeminiConfigured } from "@/lib/ai/gemini-adapter";
 import { summarizeClass } from "@/lib/ai/summarizer";
 import {
   createIngestedClass,
+  createMateria,
   getMateriaByCodigo,
   getMateriaById,
   getStorageMode,
@@ -21,7 +22,9 @@ const NotaAnclaSchema = z.object({
 
 const IngestPayloadSchema = z.object({
   materia_id: z.string().min(1),
-  materia_codigo: z.string().min(2).max(20).optional(),
+  materia_codigo: z.string().min(1).max(20).optional(),
+  materia_nombre: z.string().min(1).max(120).optional(),
+  materia_color_hex: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   fecha: z.string().optional(),
   duracion_minutos: z.number().int().min(1).max(360).default(95),
   transcripcion_raw: z.string().min(20, "La transcripción debe contener al menos 20 caracteres."),
@@ -67,14 +70,13 @@ export async function POST(req: NextRequest) {
     materia = await getMateriaByCodigo(payload.materia_codigo);
   }
   if (!materia) {
-    return NextResponse.json(
-      {
-        error: `No se encontró la materia con id '${payload.materia_id}'${
-          payload.materia_codigo ? ` ni código '${payload.materia_codigo}'` : ""
-        }.`,
-      },
-      { status: 404 }
-    );
+    const autoCodigo = (payload.materia_codigo || "GEN").trim().toUpperCase().slice(0, 20);
+    const autoNombre = (payload.materia_nombre || payload.materia_codigo || "General").trim();
+    materia = await createMateria({
+      nombre: autoNombre,
+      codigo: autoCodigo,
+      color_hex: payload.materia_color_hex || "#10B981",
+    });
   }
 
   const fechaIso = payload.fecha ? new Date(payload.fecha).toISOString() : new Date().toISOString();

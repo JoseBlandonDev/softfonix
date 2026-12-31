@@ -2,14 +2,17 @@ package com.granolauni.recorder.whisper
 
 import android.content.Context
 import android.util.Log
+import com.granolauni.recorder.audio.AudioPreProcessor
 import java.io.File
+import java.util.Locale
 
 /**
- * Interfaz limpia para el motor de transcripción local (whisper.cpp u otro motor offline).
+ * Interfaz limpia para el motor de transcripción local (whisper.cpp offline).
  */
 interface WhisperEngine {
     val isReady: Boolean
     val isNativeCompiled: Boolean
+    val loadedModelLabel: String?
     fun initialize(context: Context): Boolean
     fun transcribe(samples: FloatArray, language: String = "es", nThreads: Int = 4): String
     fun release()
@@ -44,16 +47,17 @@ object WhisperCppNative {
 }
 
 /**
- * Implementación optimizada para Xiaomi Redmi Note 14 (8 GB RAM · ARMv8.2-A FP16+DotProd):
- * - Modelo recomendado: `ggml-base-q5_1.bin` (~57 MB, descargado en Wi-Fi o empujado vía USB ADB)
- * - Idioma forzado: `es`
- * - Hilos CPU: `n_threads = 4` (núcleos de rendimiento Cortex-A76/A78 + A55)
+ * Motor whisper.cpp optimizado para Xiaomi Redmi Note 14 (ARMv8.2-A FP16+DotProd):
+ * - Carga el tier seleccionado (`ggml-base-q8_0.bin` o `ggml-small-q5_1.bin`, con fallback a `base-q5_1`).
+ * - Aplica preprocesado DSP (paso-alto 80 Hz + normalización + padding) antes de inferencia.
+ * - Filtra alucinaciones típicas de silencio de Whisper.
  */
-class WhisperCppEngine(
-    private val modelFileName: String = ModelDownloadManager.DEFAULT_MODEL_NAME
-) : WhisperEngine {
+class WhisperCppEngine : WhisperEngine {
 
     private var contextPtr: Long = 0L
+    private var loadedModelPath: String? = null
+    override var loadedModelLabel: String? = null
+        private set
 
     override val isReady: Boolean
         get() = contextPtr != 0L
@@ -64,49 +68,104 @@ class WhisperCppEngine(
 
     override fun initialize(context: Context): Boolean {
         if (!WhisperCppNative.libraryLoaded) return false
-        val modelFile = resolveModelFile(context) ?: return false
-        if (contextPtr != 0L) return true
+        ModelDownloadManager.purgeLegacyTinyModel(context)
+
+        val resolved = ModelDownloadManager.resolveBestAvailableModel(context) ?: return false
+        val (label, modelFile) = resolved
+
+        if (contextPtr != 0L && loadedModelPath == modelFile.absolutePath) {
+            return true
+        }
+        if (contextPtr != 0L) {
+            release()
+        }
+
         contextPtr = WhisperCppNative.initContext(modelFile.absolutePath)
-        return contextPtr != 0L
+        if (contextPtr != 0L) {
+            loadedModelPath = modelFile.absolutePath
+            loadedModelLabel = label
+            Log.i("WhisperCppEngine", "Modelo cargado: $label (${modelFile.name})")
+            return true
+        }
+        return false
     }
 
     override fun transcribe(samples: FloatArray, language: String, nThreads: Int): String {
-        if (samples.isEmpty()) return ""
-        if (contextPtr == 0L) {
-            return "[Audio VAD ${samples.size / 16_000}s grabado — descarga $modelFileName en la pantalla principal para transcribir localmente]"
-        }
-        return WhisperCppNative.fullTranscribeChunk(
+        if (samples.isEmpty() || contextPtr == 0L) return ""
+
+        val processed = AudioPreProcessor.processForWhisper(samples)
+        if (processed.isEmpty()) return ""
+
+        val raw = WhisperCppNative.fullTranscribeChunk(
             contextPtr = contextPtr,
-            audioSamples = samples,
+            audioSamples = processed,
             language = language,
             nThreads = nThreads
-        ).trim()
+        )
+        return cleanWhisperHallucinations(raw)
     }
 
     override fun release() {
         if (contextPtr != 0L && WhisperCppNative.libraryLoaded) {
             WhisperCppNative.freeContext(contextPtr)
-            contextPtr = 0L
         }
+        contextPtr = 0L
+        loadedModelPath = null
+        loadedModelLabel = null
     }
 
-    private fun resolveModelFile(context: Context): File? {
-        val existing = ModelDownloadManager.findExistingModelFile(context, modelFileName)
-        if (existing != null) {
-            return existing
-        }
+    companion object {
+        private val HALLUCINATION_SUBSTRINGS = listOf(
+            "subtítulos realizados por",
+            "subtitulos realizados por",
+            "subtítulos por",
+            "subtitulos por",
+            "amara.org",
+            "gracias por ver",
+            "suscríbete al canal",
+            "suscribete al canal",
+            "transcripción automática",
+            "no olvides suscribirte"
+        )
 
-        val internalTarget = ModelDownloadManager.getModelFile(context, modelFileName)
-        return try {
-            context.assets.open("models/$modelFileName").use { input ->
-                internalTarget.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-            if (internalTarget.length() > 20_000_000L) internalTarget else null
-        } catch (e: Exception) {
-            Log.i("WhisperCppEngine", "Modelo $modelFileName pendiente de descarga: ${e.message}")
-            null
+        private val HALLUCINATION_EXACT = setOf(
+            "[música]",
+            "(música)",
+            "[musica]",
+            "(musica)",
+            "[aplausos]",
+            "(aplausos)",
+            "[risas]",
+            "(risas)",
+            "[silencio]",
+            "(silencio)",
+            "[sonido]",
+            "♪",
+            "...",
+            "."
+        )
+
+        fun cleanWhisperHallucinations(raw: String): String {
+            var cleaned = raw
+                .replace(Regex("\\[[^\\]]{1,24}\\]"), " ")
+                .replace(Regex("\\([^\\)]{1,24}\\)"), { m ->
+                    val lower = m.value.lowercase(Locale.ROOT)
+                    if (lower in HALLUCINATION_EXACT) " " else m.value
+                })
+                .replace("♪", " ")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+
+            if (cleaned.isEmpty()) return ""
+
+            val lower = cleaned.lowercase(Locale.ROOT)
+            if (lower in HALLUCINATION_EXACT) return ""
+            if (HALLUCINATION_SUBSTRINGS.any { lower.contains(it) }) return ""
+
+            val alnumCount = cleaned.count { it.isLetterOrDigit() }
+            if (alnumCount < 2) return ""
+
+            return cleaned
         }
     }
 }

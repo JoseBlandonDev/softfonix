@@ -18,6 +18,7 @@ import {
   Search,
   Sparkles,
   StickyNote,
+  Trash2,
 } from "lucide-react";
 import { parseTranscriptSegments, timestampToSeconds } from "@/lib/ai/chunker";
 import { formatDateTimeBogota, formatShortDate } from "@/lib/utils";
@@ -107,6 +108,7 @@ export function ClassGranolaView({
   const [tareas, setTareas] = useState<Tarea[]>(initialTareas);
   const [eventos, setEventos] = useState<EventoDetectado[]>(initialEventos);
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [deletingClase, setDeletingClase] = useState(false);
   const segmentRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const anclasByTimestamp = useMemo(() => {
@@ -200,6 +202,20 @@ export function ClassGranolaView({
     }
   };
 
+  const handleDeleteClase = async () => {
+    if (!window.confirm(`¿Eliminar la clase "${clase.titulo_generado}"?`)) return;
+    setDeletingClase(true);
+    try {
+      const res = await fetch(`/api/clases/${clase.id}`, { method: "DELETE" });
+      if (res.ok) {
+        router.push(clase.materia ? `/materias/${clase.materia.id}` : "/");
+        router.refresh();
+      }
+    } finally {
+      setDeletingClase(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Top Breadcrumb & Class Header */}
@@ -217,18 +233,34 @@ export function ClassGranolaView({
             <span className="font-mono">{formatShortDate(clase.fecha)}</span>
           </div>
 
-          {clase.drive_audio_url && (
-            <a
-              id="open-drive-audio-btn"
-              href={clase.drive_audio_url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-lg border border-[#2C3342] bg-[#14171D] px-3 py-1.5 text-xs font-medium text-[#E5E7EB] transition hover:border-emerald-500/40 hover:text-emerald-300"
+          <div className="flex flex-wrap items-center gap-2">
+            {clase.drive_audio_url && (
+              <a
+                id="open-drive-audio-btn"
+                href={clase.drive_audio_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg border border-[#2C3342] bg-[#14171D] px-3 py-1.5 text-xs font-medium text-[#E5E7EB] transition hover:border-emerald-500/40 hover:text-emerald-300"
+              >
+                <ExternalLink className="h-3.5 w-3.5 text-emerald-400" />
+                Abrir audio .wav en Google Drive
+              </a>
+            )}
+            <button
+              id="delete-clase-btn"
+              type="button"
+              disabled={deletingClase}
+              onClick={handleDeleteClase}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
             >
-              <ExternalLink className="h-3.5 w-3.5 text-emerald-400" />
-              Abrir audio .wav en Google Drive
-            </a>
-          )}
+              {deletingClase ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
+              Eliminar clase
+            </button>
+          </div>
         </div>
 
         <div>

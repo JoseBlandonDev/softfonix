@@ -23,6 +23,20 @@ import type {
 
 const LOCAL_STATE_PATH = path.join("/tmp", "softfonix-state.json");
 
+const LEGACY_DEMO_MATERIA_IDS = new Set([
+  "11111111-1111-4111-8111-111111111101",
+  "11111111-1111-4111-8111-111111111102",
+  "11111111-1111-4111-8111-111111111103",
+  "11111111-1111-4111-8111-111111111104",
+  "11111111-1111-4111-8111-111111111105",
+  "11111111-1111-4111-8111-111111111106",
+]);
+
+const LEGACY_DEMO_CLASE_IDS = new Set([
+  "22222222-2222-4222-8222-222222222201",
+  "22222222-2222-4222-8222-222222222202",
+]);
+
 function readLocalState(): LocalStoreState {
   try {
     if (!fs.existsSync(LOCAL_STATE_PATH)) {
@@ -31,7 +45,37 @@ function readLocalState(): LocalStoreState {
       return initial;
     }
     const raw = fs.readFileSync(LOCAL_STATE_PATH, "utf8");
-    return JSON.parse(raw) as LocalStoreState;
+    const parsed = JSON.parse(raw) as LocalStoreState;
+    const hasLegacy =
+      parsed.materias.some((m) => LEGACY_DEMO_MATERIA_IDS.has(m.id)) ||
+      parsed.clases.some((c) => LEGACY_DEMO_CLASE_IDS.has(c.id));
+
+    if (hasLegacy) {
+      const cleaned: LocalStoreState = {
+        materias: parsed.materias.filter((m) => !LEGACY_DEMO_MATERIA_IDS.has(m.id)),
+        clases: parsed.clases.filter(
+          (c) => !LEGACY_DEMO_CLASE_IDS.has(c.id) && !LEGACY_DEMO_MATERIA_IDS.has(c.materia_id)
+        ),
+        clase_chunks: parsed.clase_chunks.filter((ch) => !LEGACY_DEMO_CLASE_IDS.has(ch.clase_id)),
+        tareas: parsed.tareas.filter(
+          (t) =>
+            !LEGACY_DEMO_MATERIA_IDS.has(t.materia_id) &&
+            !(t.clase_id && LEGACY_DEMO_CLASE_IDS.has(t.clase_id))
+        ),
+        eventos_detectados: parsed.eventos_detectados.filter(
+          (e) =>
+            !LEGACY_DEMO_MATERIA_IDS.has(e.materia_id) &&
+            !(e.clase_id && LEGACY_DEMO_CLASE_IDS.has(e.clase_id))
+        ),
+      };
+      try {
+        fs.writeFileSync(LOCAL_STATE_PATH, JSON.stringify(cleaned, null, 2), "utf8");
+      } catch {
+        // ignore fs write error in read-only environment
+      }
+      return cleaned;
+    }
+    return parsed;
   } catch {
     const fallback = buildInitialSeedState();
     try {
@@ -167,15 +211,69 @@ export async function getMateriaByCodigo(codigo: string): Promise<Materia | null
   );
 }
 
-export async function updateMateria(
-  id: string,
-  updates: Partial<Pick<Materia, "plantilla_prompt" | "horario_json" | "nombre" | "color_hex">>
-): Promise<Materia | null> {
+const DEFAULT_PLANTILLA_PROMPT =
+  "Resume con claridad los conceptos clave, ejemplos explicados, aclaraciones importantes del docente, tareas y fechas mencionadas en clase.";
+
+export async function createMateria(input: {
+  nombre: string;
+  codigo: string;
+  color_hex?: string;
+  plantilla_prompt?: string;
+  horario_json?: HorarioSlot[];
+}): Promise<Materia> {
+  const cleanNombre = input.nombre.trim();
+  const cleanCodigo = input.codigo.trim().toUpperCase();
+  const cleanColor = input.color_hex?.trim() || "#10B981";
+  const cleanPrompt = input.plantilla_prompt?.trim() || DEFAULT_PLANTILLA_PROMPT;
+  const cleanHorario = input.horario_json ?? [];
+
   const supabase = getSupabaseServerClient();
   if (supabase) {
     const { data, error } = await supabase
       .from("materias")
-      .update(updates)
+      .insert({
+        nombre: cleanNombre,
+        codigo: cleanCodigo,
+        color_hex: cleanColor,
+        plantilla_prompt: cleanPrompt,
+        horario_json: cleanHorario,
+      })
+      .select("*")
+      .single();
+    if (error || !data) throw new Error(error?.message || "No se pudo crear la materia.");
+    return data as Materia;
+  }
+
+  const state = readLocalState();
+  const materia: Materia = {
+    id: randomUUID(),
+    nombre: cleanNombre,
+    codigo: cleanCodigo,
+    color_hex: cleanColor,
+    plantilla_prompt: cleanPrompt,
+    horario_json: cleanHorario,
+    created_at: new Date().toISOString(),
+  };
+  state.materias.push(materia);
+  writeLocalState(state);
+  return materia;
+}
+
+export async function updateMateria(
+  id: string,
+  updates: Partial<
+    Pick<Materia, "plantilla_prompt" | "horario_json" | "nombre" | "codigo" | "color_hex">
+  >
+): Promise<Materia | null> {
+  const patch = {
+    ...updates,
+    ...(updates.codigo !== undefined ? { codigo: updates.codigo.trim().toUpperCase() } : {}),
+  };
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("materias")
+      .update(patch)
       .eq("id", id)
       .select("*")
       .maybeSingle();
@@ -189,15 +287,85 @@ export async function updateMateria(
 
   state.materias[idx] = {
     ...state.materias[idx],
-    ...(updates.plantilla_prompt !== undefined ? { plantilla_prompt: updates.plantilla_prompt } : {}),
-    ...(updates.horario_json !== undefined
-      ? { horario_json: updates.horario_json as HorarioSlot[] }
+    ...(patch.plantilla_prompt !== undefined ? { plantilla_prompt: patch.plantilla_prompt } : {}),
+    ...(patch.horario_json !== undefined
+      ? { horario_json: patch.horario_json as HorarioSlot[] }
       : {}),
-    ...(updates.nombre !== undefined ? { nombre: updates.nombre } : {}),
-    ...(updates.color_hex !== undefined ? { color_hex: updates.color_hex } : {}),
+    ...(patch.nombre !== undefined ? { nombre: patch.nombre } : {}),
+    ...(patch.codigo !== undefined ? { codigo: patch.codigo } : {}),
+    ...(patch.color_hex !== undefined ? { color_hex: patch.color_hex } : {}),
   };
   writeLocalState(state);
   return state.materias[idx];
+}
+
+export async function deleteMateria(id: string): Promise<boolean> {
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { error, count } = await supabase
+      .from("materias")
+      .delete({ count: "exact" })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+    return (count ?? 0) > 0;
+  }
+
+  const state = readLocalState();
+  const exists = state.materias.some((m) => m.id === id);
+  if (!exists) return false;
+
+  const removedClaseIds = new Set(
+    state.clases.filter((c) => c.materia_id === id).map((c) => c.id)
+  );
+  state.materias = state.materias.filter((m) => m.id !== id);
+  state.clases = state.clases.filter((c) => c.materia_id !== id);
+  state.clase_chunks = state.clase_chunks.filter((ch) => !removedClaseIds.has(ch.clase_id));
+  state.tareas = state.tareas.filter((t) => t.materia_id !== id);
+  state.eventos_detectados = state.eventos_detectados.filter((e) => e.materia_id !== id);
+  writeLocalState(state);
+  return true;
+}
+
+export async function deleteClase(id: string): Promise<boolean> {
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { error, count } = await supabase
+      .from("clases")
+      .delete({ count: "exact" })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+    return (count ?? 0) > 0;
+  }
+
+  const state = readLocalState();
+  const exists = state.clases.some((c) => c.id === id);
+  if (!exists) return false;
+
+  state.clases = state.clases.filter((c) => c.id !== id);
+  state.clase_chunks = state.clase_chunks.filter((ch) => ch.clase_id !== id);
+  state.tareas = state.tareas.filter((t) => t.clase_id !== id);
+  state.eventos_detectados = state.eventos_detectados.filter((e) => e.clase_id !== id);
+  writeLocalState(state);
+  return true;
+}
+
+export async function deleteTarea(id: string): Promise<boolean> {
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    const { error, count } = await supabase
+      .from("tareas")
+      .delete({ count: "exact" })
+      .eq("id", id);
+    if (error) throw new Error(error.message);
+    return (count ?? 0) > 0;
+  }
+
+  const state = readLocalState();
+  const before = state.tareas.length;
+  state.tareas = state.tareas.filter((t) => t.id !== id);
+  if (state.tareas.length === before) return false;
+  writeLocalState(state);
+  return true;
 }
 
 export async function listClases(materiaId?: string): Promise<ClaseConMateria[]> {

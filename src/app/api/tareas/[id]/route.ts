@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { updateTarea } from "@/lib/db/repository";
+import { deleteTarea, updateTarea } from "@/lib/db/repository";
 
 const PatchTareaSchema = z.object({
   completada: z.boolean().optional(),
@@ -37,5 +37,22 @@ export async function PATCH(
   } catch (err) {
     console.error("[api/tareas/[id]] PATCH error:", err);
     return NextResponse.json({ error: "No se pudo actualizar la tarea." }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  try {
+    const ok = await deleteTarea(id);
+    if (!ok) {
+      return NextResponse.json({ error: "Tarea no encontrada." }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("[api/tareas/[id]] DELETE error:", err);
+    return NextResponse.json({ error: "No se pudo eliminar la tarea." }, { status: 500 });
   }
 }

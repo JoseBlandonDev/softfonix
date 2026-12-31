@@ -58,6 +58,8 @@ class ApiSyncClient(
     suspend fun ingestClass(
         materiaId: String,
         materiaCodigo: String,
+        materiaNombre: String? = null,
+        materiaColorHex: String? = null,
         duracionMinutos: Int,
         transcripcionRaw: String,
         notasAncla: List<AnchorNote>,
@@ -84,6 +86,12 @@ class ApiSyncClient(
         val payloadJson = JSONObject().apply {
             put("materia_id", materiaId)
             put("materia_codigo", materiaCodigo)
+            if (!materiaNombre.isNullOrBlank()) {
+                put("materia_nombre", materiaNombre.trim())
+            }
+            if (!materiaColorHex.isNullOrBlank()) {
+                put("materia_color_hex", materiaColorHex.trim())
+            }
             put("fecha", isoFormatter.format(Date()))
             put("duracion_minutos", duracionMinutos.coerceAtLeast(1))
             put(
@@ -209,12 +217,16 @@ class ApiSyncClient(
                 val raw = response.body?.string().orEmpty()
                 val parsed = parseSubjectsResponse(raw)
                 if (parsed.isNotEmpty()) {
-                    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-                        .putString(KEY_CACHED_SUBJECTS, raw)
-                        .apply()
-                    UniversitySubjects.applyRemote(parsed)
+                    val clean = parsed.filterNot { it.id.startsWith("11111111-1111-4111-8111-") }
+                    if (clean.isNotEmpty()) {
+                        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                            .putString(KEY_CACHED_SUBJECTS, raw)
+                            .apply()
+                        com.granolauni.recorder.data.LocalStudyRepository.saveSubjects(context, clean)
+                    }
+                    return@withContext clean.takeIf { it.isNotEmpty() }
                 }
-                parsed.takeIf { it.isNotEmpty() }
+                null
             }
         }.getOrNull()
     }
@@ -265,12 +277,7 @@ class ApiSyncClient(
         }
 
         fun hydrateCachedSubjects(context: Context) {
-            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_CACHED_SUBJECTS, null) ?: return
-            val parsed = parseSubjectsResponse(raw)
-            if (parsed.isNotEmpty()) {
-                UniversitySubjects.applyRemote(parsed)
-            }
+            com.granolauni.recorder.data.LocalStudyRepository.loadSubjects(context)
         }
 
         fun findPendingOfflineFiles(context: Context): List<File> {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getMateriaById, updateMateria } from "@/lib/db/repository";
+import { deleteMateria, getMateriaById, updateMateria } from "@/lib/db/repository";
 
 const HorarioSlotSchema = z.object({
   dia: z.enum(["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]),
@@ -11,9 +11,10 @@ const HorarioSlotSchema = z.object({
 });
 
 const PatchMateriaSchema = z.object({
-  plantilla_prompt: z.string().min(10).max(2500).optional(),
-  horario_json: z.array(HorarioSlotSchema).max(10).optional(),
-  nombre: z.string().min(2).max(120).optional(),
+  plantilla_prompt: z.string().max(2500).optional(),
+  horario_json: z.array(HorarioSlotSchema).max(14).optional(),
+  nombre: z.string().trim().min(2).max(120).optional(),
+  codigo: z.string().trim().min(1).max(20).optional(),
   color_hex: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
 });
 
@@ -58,5 +59,22 @@ export async function PATCH(
   } catch (err) {
     console.error("[api/materias/[id]] PATCH error:", err);
     return NextResponse.json({ error: "No se pudo actualizar la materia." }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  try {
+    const ok = await deleteMateria(id);
+    if (!ok) {
+      return NextResponse.json({ error: "Materia no encontrada." }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("[api/materias/[id]] DELETE error:", err);
+    return NextResponse.json({ error: "No se pudo eliminar la materia." }, { status: 500 });
   }
 }
